@@ -76,7 +76,7 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_version: "1.9.8", terraform_wrapper: false }
       - uses: azure/setup-helm@v4
         with: { version: v3.16.2 }
@@ -135,7 +135,7 @@ jobs:
             az acr import -n ${{ vars.ACR_NAME }} --source ${{ vars.DEV_ACR_NAME }}.azurecr.io/insurasafe/$i:$TAG \
               -t insurasafe/$i:$TAG -t insurasafe/$i:${{ github.ref_name }} --force
           done
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_version: "1.9.8", terraform_wrapper: false }
       - uses: azure/setup-helm@v4
         with: { version: v3.16.2 }
