@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # ---- serve (static SPA + reverse proxy to the API gateway, same origin => secure refresh cookie works)
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
