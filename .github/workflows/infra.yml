@@ -50,7 +50,7 @@ jobs:
         run: terraform -chdir=terraform plan -input=false -no-color -var-file=envs/$ENV.tfvars -out=tf.plan | tee plan.txt
       - name: Comment plan on PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const plan = require('fs').readFileSync('plan.txt', 'utf8').slice(-60000);
