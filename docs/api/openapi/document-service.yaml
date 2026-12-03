@@ -1,0 +1,837 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Document Service
+  version: 1.0.0
+  description: 'Upload, generation, versioning and secure download of documents in Azure Blob Storage.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8009
+  description: Local service
+tags:
+- name: Document Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: document-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: document-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/documents:
+    post:
+      operationId: document.documents.upload
+      summary: Upload document (scanned, versioned)
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER, CLAIMS_ADJUSTER, ADMIN'
+      x-roles:
+      - CUSTOMER
+      - CLAIMS_ADJUSTER
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UploadForm'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '413':
+          $ref: '#/components/responses/E413'
+        '415':
+          $ref: '#/components/responses/E415'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    get:
+      operationId: document.documents.list
+      summary: List my documents
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: doc_type
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/documents/{document_id}:
+    get:
+      operationId: document.documents.get
+      summary: Get metadata
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/documents/{document_id}/versions:
+    get:
+      operationId: document.versions.list
+      summary: List versions
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentVersion'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/documents/{document_id}/download:
+    get:
+      operationId: document.documents.download
+      summary: Redirect to short-lived SAS URL
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - redirect
+          - json
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '302':
+          description: Redirect to time-limited SAS URL
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/documents:
+    get:
+      operationId: document.admin.list
+      summary: Search all documents
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: doc_type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: index_status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: ADMIN, COMPLIANCE, SUPPORT'
+      x-roles:
+      - ADMIN
+      - COMPLIANCE
+      - SUPPORT
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentPage'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/documents/{document_id}/legal-hold:
+    post:
+      operationId: document.admin.legalHold
+      summary: Set/clear legal hold
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN, COMPLIANCE'
+      x-roles:
+      - ADMIN
+      - COMPLIANCE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LegalHold'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/documents/{document_id}/reindex:
+    post:
+      operationId: document.admin.reindex
+      summary: Re-emit for RAG indexing
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/documents/{document_id}:
+    delete:
+      operationId: document.admin.delete
+      summary: Delete (blocked by retention/legal hold)
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN, COMPLIANCE'
+      x-roles:
+      - ADMIN
+      - COMPLIANCE
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/document-templates:
+    get:
+      operationId: document.templates.list
+      summary: List templates
+      tags:
+      - Document Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplatePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    Document:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^doc_[0-9A-HJKMNP-TV-Z]{26}$
+        doc_type:
+          type: string
+          enum:
+          - POLICY_SCHEDULE
+          - POLICY_WORDING
+          - CERTIFICATE
+          - ENDORSEMENT
+          - QUOTE
+          - RECEIPT
+          - RENEWAL_NOTICE
+          - GRACE_NOTICE
+          - LAPSE_NOTICE
+          - CLAIM_EVIDENCE
+          - CLAIM_LETTER
+          - KYC
+          - BROCHURE
+          - REPORT
+          - OTHER
+        title:
+          type: string
+        entity_type:
+          type: string
+          enum:
+          - POLICY
+          - QUOTE
+          - CLAIM
+          - CUSTOMER
+          - PRODUCT
+          - PAYMENT
+        entity_id:
+          type: string
+        visibility:
+          type: string
+          enum:
+          - PRIVATE
+          - PUBLIC_PRODUCT
+          - STAFF_ONLY
+        current_version:
+          type: integer
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+        sha256:
+          type: string
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - INDEXED
+          - FAILED
+          - SKIPPED
+        legal_hold:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - doc_type
+      - title
+      - current_version
+    DocumentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    DocumentVersion:
+      type: object
+      properties:
+        version:
+          type: integer
+        container:
+          type: string
+        blob_path:
+          type: string
+        sha256:
+          type: string
+        size_bytes:
+          type: integer
+        source:
+          type: string
+          enum:
+          - UPLOAD
+          - GENERATED
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+      additionalProperties: false
+      required:
+      - version
+      - sha256
+    UploadForm:
+      type: object
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+        doc_type:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        title:
+          type: string
+      additionalProperties: false
+      required:
+      - file
+      - doc_type
+      - entity_type
+      - entity_id
+    LegalHold:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+      additionalProperties: false
+      required:
+      - enabled
+      - reason
+    Template:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+        doc_type:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+        body:
+          type: string
+          description: Jinja2 HTML
+      additionalProperties: false
+      required:
+      - code
+      - doc_type
+    TemplatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Template'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    Accepted:
+      type: object
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+      required:
+      - message

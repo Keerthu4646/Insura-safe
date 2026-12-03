@@ -1,0 +1,1489 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Premium Service
+  version: 1.0.0
+  description: 'Deterministic, versioned, explainable rating engine.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8005
+  description: Local service
+tags:
+- name: Premium Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: premium-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: premium-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/premium/calculate:
+    post:
+      operationId: premium.calculate
+      summary: Calculate premium (internal & quote-service)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: SYSTEM, CUSTOMER, AGENT'
+      x-roles:
+      - SYSTEM
+      - CUSTOMER
+      - AGENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculateRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PremiumBreakdown'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/premium/simulate:
+    post:
+      operationId: premium.simulate
+      summary: Simulate a draft ruleset over cases
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: PRICING_ANALYST, ACTUARY'
+      x-roles:
+      - PRICING_ANALYST
+      - ACTUARY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulateResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rulesets:
+    get:
+      operationId: premium.rulesets.list
+      summary: List rulesets
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: product_code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: PRICING_ANALYST, ACTUARY, ADMIN'
+      x-roles:
+      - PRICING_ANALYST
+      - ACTUARY
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesetPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    post:
+      operationId: premium.rulesets.create
+      summary: Create draft ruleset
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: PRICING_ANALYST'
+      x-roles:
+      - PRICING_ANALYST
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ruleset'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ruleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rulesets/{ruleset_id}:
+    get:
+      operationId: premium.rulesets.get
+      summary: Get ruleset
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: PRICING_ANALYST, ACTUARY, ADMIN'
+      x-roles:
+      - PRICING_ANALYST
+      - ACTUARY
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ruleset'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    put:
+      operationId: premium.rulesets.update
+      summary: Update draft ruleset
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IfMatch'
+      description: 'Roles: PRICING_ANALYST'
+      x-roles:
+      - PRICING_ANALYST
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ruleset'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ruleset'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rulesets/{ruleset_id}/submit:
+    post:
+      operationId: premium.rulesets.submit
+      summary: Submit for approval
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: PRICING_ANALYST'
+      x-roles:
+      - PRICING_ANALYST
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ruleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rulesets/{ruleset_id}/publish:
+    post:
+      operationId: premium.rulesets.publish
+      summary: Approve & publish (checker ≠ maker)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ACTUARY'
+      x-roles:
+      - ACTUARY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ruleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rulesets/{ruleset_id}/diff/{other_id}:
+    get:
+      operationId: premium.rulesets.diff
+      summary: Diff two rulesets
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: other_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: PRICING_ANALYST, ACTUARY'
+      x-roles:
+      - PRICING_ANALYST
+      - ACTUARY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesetDiff'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/risk/score:
+    post:
+      operationId: premium.risk.score
+      summary: Score underwriting risk with the published risk ruleset (APPROVE / REFER / DECLINE)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskScoreRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskScore'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/risk-rulesets:
+    get:
+      operationId: premium.riskRulesets.list
+      summary: List risk rulesets
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: UNDERWRITER, ACTUARY, PRICING_ANALYST, ADMIN'
+      x-roles:
+      - UNDERWRITER
+      - ACTUARY
+      - PRICING_ANALYST
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRulesetPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    post:
+      operationId: premium.riskRulesets.create
+      summary: Create draft risk ruleset (Configure Risk Rules)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: UNDERWRITER, PRICING_ANALYST'
+      x-roles:
+      - UNDERWRITER
+      - PRICING_ANALYST
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskRulesetIn'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRuleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/risk-rulesets/{ruleset_id}:
+    get:
+      operationId: premium.riskRulesets.get
+      summary: Get risk ruleset
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: UNDERWRITER, ACTUARY, PRICING_ANALYST, ADMIN'
+      x-roles:
+      - UNDERWRITER
+      - ACTUARY
+      - PRICING_ANALYST
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRuleset'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    put:
+      operationId: premium.riskRulesets.update
+      summary: Update draft risk ruleset
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IfMatch'
+      description: 'Roles: UNDERWRITER, PRICING_ANALYST'
+      x-roles:
+      - UNDERWRITER
+      - PRICING_ANALYST
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskRulesetIn'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRuleset'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/risk-rulesets/{ruleset_id}/submit:
+    post:
+      operationId: premium.riskRulesets.submit
+      summary: Submit risk ruleset for approval (creates RISK_RULES_PUBLISH task)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: UNDERWRITER, PRICING_ANALYST'
+      x-roles:
+      - UNDERWRITER
+      - PRICING_ANALYST
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRuleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/risk-rulesets/{ruleset_id}/publish:
+    post:
+      operationId: premium.riskRulesets.publish
+      summary: Approve & publish risk ruleset (checker ≠ maker)
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: ruleset_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ACTUARY'
+      x-roles:
+      - ACTUARY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskRuleset'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/risk-rulesets/test:
+    post:
+      operationId: premium.riskRulesets.test
+      summary: Dry-run a risk ruleset definition over test cases
+      tags:
+      - Premium Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: UNDERWRITER, PRICING_ANALYST, ACTUARY'
+      x-roles:
+      - UNDERWRITER
+      - PRICING_ANALYST
+      - ACTUARY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskTestRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskTestResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    PremiumBreakdown:
+      type: object
+      properties:
+        base_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        loadings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        discounts:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        riders:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        net_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        taxes:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              rate_pct:
+                type: number
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        total_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+        ruleset_id:
+          type: string
+        ruleset_version:
+          type: string
+        explanations:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+      required:
+      - base_premium
+      - net_premium
+      - total_premium
+      - currency
+      - ruleset_version
+    CalculateRequest:
+      type: object
+      properties:
+        product_code:
+          type: string
+        as_of:
+          type: string
+          format: date
+        sum_insured:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        term_years:
+          type: integer
+        payment_plan:
+          type: string
+        riders:
+          type: array
+          items:
+            type: string
+        risk_details:
+          type: object
+          additionalProperties: true
+        ruleset_id:
+          type: string
+          description: Pin a ruleset (renewal/quote honour)
+      additionalProperties: false
+      required:
+      - product_code
+      - sum_insured
+      - risk_details
+    Ruleset:
+      type: object
+      properties:
+        id:
+          type: string
+        product_code:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PENDING_APPROVAL
+          - PUBLISHED
+          - RETIRED
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type:
+          - string
+          - 'null'
+          format: date
+        min_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        max_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        base_rates:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        factors:
+          type: array
+          items:
+            type: object
+            properties:
+              factor_code:
+                type: string
+              bands:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+            additionalProperties: false
+        discounts:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              expression:
+                type: string
+              pct:
+                type: number
+              cap_pct:
+                type: number
+              priority:
+                type: integer
+            additionalProperties: false
+        riders:
+          type: array
+          items:
+            type: object
+            properties:
+              rider_code:
+                type: string
+              basis:
+                type: string
+                enum:
+                - PCT_OF_BASE
+                - PER_MILLE_SI
+                - FLAT
+              rate:
+                type: number
+            additionalProperties: false
+        taxes:
+          type: array
+          items:
+            type: object
+            properties:
+              tax_code:
+                type: string
+              rate_pct:
+                type: number
+            additionalProperties: false
+        checksum:
+          type: string
+      additionalProperties: false
+      required:
+      - product_code
+      - version
+      - effective_from
+    RulesetPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ruleset'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    SimulateRequest:
+      type: object
+      properties:
+        ruleset_id:
+          type: string
+        cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalculateRequest'
+          maxItems: 500
+      additionalProperties: false
+      required:
+      - ruleset_id
+      - cases
+    SimulateResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PremiumBreakdown'
+        vs_published:
+          type: array
+          items:
+            type: object
+            properties:
+              case:
+                type: integer
+              delta_pct:
+                type: number
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - results
+    PublishRequest:
+      type: object
+      properties:
+        comment:
+          type: string
+      additionalProperties: false
+    RulesetDiff:
+      type: object
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              from: {}
+              to: {}
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - changes
+    RiskCondition:
+      type: object
+      properties:
+        field:
+          type: string
+          description: dot-path into risk context, e.g. declarations.health_disclosed
+        op:
+          type: string
+          enum:
+          - eq
+          - ne
+          - gt
+          - gte
+          - lt
+          - lte
+          - in
+          - not_in
+          - truthy
+          - falsy
+          - outside
+          - gt_field_times
+        value: {}
+      additionalProperties: false
+      required:
+      - field
+      - op
+    RiskRule:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        lines:
+          type: array
+          items:
+            type: string
+        products:
+          type: array
+          items:
+            type: string
+        exclude_products:
+          type: array
+          items:
+            type: string
+        when:
+          oneOf:
+          - $ref: '#/components/schemas/RiskCondition'
+          - type: array
+            items:
+              $ref: '#/components/schemas/RiskCondition'
+          description: one condition or an AND-list
+        weight:
+          type: integer
+        per_unit_field:
+          type: string
+        max_weight:
+          type: integer
+        outcome:
+          type:
+          - string
+          - 'null'
+          enum:
+          - REFER
+          - DECLINE
+          - null
+      additionalProperties: false
+      required:
+      - code
+      - when
+    RiskRulesetDefinition:
+      type: object
+      properties:
+        bands:
+          type: object
+          properties:
+            approve_below:
+              type: integer
+            decline_from:
+              type: integer
+          additionalProperties: false
+          required:
+          - approve_below
+          - decline_from
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskRule'
+      additionalProperties: false
+      required:
+      - bands
+      - rules
+    RiskRulesetIn:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        version:
+          type: string
+          minLength: 1
+          maxLength: 20
+        effective_from:
+          type: string
+          format: date
+        definition:
+          $ref: '#/components/schemas/RiskRulesetDefinition'
+      additionalProperties: false
+      required:
+      - version
+      - effective_from
+      - definition
+    RiskRuleset:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PENDING_APPROVAL
+          - PUBLISHED
+          - RETIRED
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type:
+          - string
+          - 'null'
+          format: date
+        definition:
+          $ref: '#/components/schemas/RiskRulesetDefinition'
+        checksum:
+          type: string
+        maker_id:
+          type: string
+        checker_id:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - version
+      - status
+      - definition
+    RiskRulesetPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskRuleset'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    RiskScoreRequest:
+      type: object
+      properties:
+        product_code:
+          type: string
+        line:
+          type: string
+        sum_insured:
+          type:
+          - string
+          - number
+        risk_details:
+          type: object
+          additionalProperties: true
+        declarations:
+          type: object
+          additionalProperties: true
+        duplicate_active:
+          type: boolean
+        sanctions_hit:
+          type: boolean
+      additionalProperties: false
+      required:
+      - product_code
+      - line
+      - sum_insured
+    RiskScore:
+      type: object
+      properties:
+        score:
+          type: integer
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REFER
+          - DECLINE
+        category:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - VERY_HIGH
+        hard_outcome:
+          type:
+          - string
+          - 'null'
+        reasons:
+          type: array
+          items:
+            type: string
+        rules_fired:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              weight:
+                type: integer
+            additionalProperties: false
+        risk_ruleset_id:
+          type: string
+        risk_ruleset_version:
+          type: string
+      additionalProperties: false
+      required:
+      - score
+      - decision
+      - category
+      - reasons
+    RiskTestRequest:
+      type: object
+      properties:
+        definition:
+          $ref: '#/components/schemas/RiskRulesetDefinition'
+        cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskScoreRequest'
+          maxItems: 200
+      additionalProperties: false
+      required:
+      - definition
+      - cases
+    RiskTestResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RiskScore'
+      additionalProperties: false
+      required:
+      - results

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: insurasafe-service
+description: Generic chart for every InsuraSafe FastAPI microservice (one release per service)
+type: application
+version: 1.0.0
+appVersion: "2.0.0"

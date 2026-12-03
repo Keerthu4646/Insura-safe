@@ -1,0 +1,156 @@
+# CD — Docker Build → Push (ACR) → Deploy AKS (dev) → Smoke Test → Approval Gate → Production Release
+# Auth: GitHub OIDC → Entra federated credential (no client secrets). Configure environments `dev` and `prod`
+# in GitHub with variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, ACR_NAME, TFSTATE_*; `prod`
+# has required reviewers (this is the approval gate).
+name: cd
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.sha }}
+
+jobs:
+  build-push:
+    name: Build & push ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    environment: dev
+    strategy:
+      matrix:
+        image: [identity-service, customer-service, quote-service, premium-service, policy-service, claims-service,
+                payment-service, document-service, notification-service, rag-service, ai-assistant-service,
+                analytics-service, audit-service, admin-service, api-gateway, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: az acr login -n ${{ vars.ACR_NAME }}
+      - uses: docker/setup-buildx-action@v3
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.image == 'frontend' && 'frontend' || '.' }}
+          file: ${{ matrix.image == 'frontend' && 'frontend/Dockerfile' || format('services/{0}/Dockerfile', matrix.image) }}
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ vars.ACR_NAME }}.azurecr.io/insurasafe/${{ matrix.image }}:${{ env.TAG }}
+          build-args: |
+            VITE_AUTH_MODE=${{ vars.VITE_AUTH_MODE || 'msal' }}
+            VITE_ENTRA_CLIENT_ID=${{ vars.VITE_ENTRA_CLIENT_ID }}
+            VITE_ENTRA_AUTHORITY=${{ vars.VITE_ENTRA_AUTHORITY }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      - name: Trivy image scan (fail on HIGH/CRITICAL with fix)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ vars.ACR_NAME }}.azurecr.io/insurasafe/${{ matrix.image }}:${{ env.TAG }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign image (keyless)
+        run: cosign sign --yes ${{ vars.ACR_NAME }}.azurecr.io/insurasafe/${{ matrix.image }}@${{ steps.build.outputs.digest }}
+
+  deploy-dev:
+    name: Deploy AKS (dev)
+    needs: build-push
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8", terraform_wrapper: false }
+      - uses: azure/setup-helm@v4
+        with: { version: v3.16.2 }
+      - uses: azure/setup-kubectl@v4
+      - uses: azure/use-kubelogin@v1
+        with: { kubelogin-version: v0.1.4 }
+      - name: Terraform init (read outputs)
+        env: { ARM_USE_OIDC: "true", ARM_CLIENT_ID: "${{ vars.AZURE_CLIENT_ID }}", ARM_TENANT_ID: "${{ vars.AZURE_TENANT_ID }}", ARM_SUBSCRIPTION_ID: "${{ vars.AZURE_SUBSCRIPTION_ID }}" }
+        run: terraform -chdir=terraform init -input=false -backend-config=envs/backend.dev.hcl
+      - name: Helm deploy
+        env: { ARM_USE_OIDC: "true", ARM_CLIENT_ID: "${{ vars.AZURE_CLIENT_ID }}", ARM_TENANT_ID: "${{ vars.AZURE_TENANT_ID }}", ARM_SUBSCRIPTION_ID: "${{ vars.AZURE_SUBSCRIPTION_ID }}" }
+        run: infrastructure/scripts/deploy.sh dev "$TAG" apps
+
+  smoke-dev:
+    name: Smoke test (dev)
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install httpx
+      - name: Full functional smoke (creates test data — dev only)
+        run: python tests/e2e/smoke_test.py --base "${{ vars.PUBLIC_API_URL }}"
+      - uses: grafana/setup-k6-action@v1
+      - name: k6 performance smoke (p95 < 300 ms)
+        run: k6 run -e BASE_URL="${{ vars.PUBLIC_API_URL }}" tests/perf/smoke.js
+
+  approval:
+    name: Approval gate (prod)
+    needs: smoke-dev
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: prod-approval   # required reviewers: product owner + platform lead
+    steps:
+      - run: echo "Release ${{ github.ref_name }} (${{ github.sha }}) approved for production"
+
+  release-prod:
+    name: Production release
+    needs: approval
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Promote images dev ACR → prod ACR (same digest, no rebuild)
+        run: |
+          for i in identity-service customer-service quote-service premium-service policy-service claims-service \
+                   payment-service document-service notification-service rag-service ai-assistant-service \
+                   analytics-service audit-service admin-service api-gateway frontend; do
+            az acr import -n ${{ vars.ACR_NAME }} --source ${{ vars.DEV_ACR_NAME }}.azurecr.io/insurasafe/$i:$TAG \
+              -t insurasafe/$i:$TAG -t insurasafe/$i:${{ github.ref_name }} --force
+          done
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8", terraform_wrapper: false }
+      - uses: azure/setup-helm@v4
+        with: { version: v3.16.2 }
+      - uses: azure/setup-kubectl@v4
+      - uses: azure/use-kubelogin@v1
+        with: { kubelogin-version: v0.1.4 }
+      - name: Deploy prod (helm --atomic rolls back automatically on failure)
+        env: { ARM_USE_OIDC: "true", ARM_CLIENT_ID: "${{ vars.AZURE_CLIENT_ID }}", ARM_TENANT_ID: "${{ vars.AZURE_TENANT_ID }}", ARM_SUBSCRIPTION_ID: "${{ vars.AZURE_SUBSCRIPTION_ID }}" }
+        run: |
+          terraform -chdir=terraform init -input=false -backend-config=envs/backend.prod.hcl
+          infrastructure/scripts/deploy.sh prod "$TAG" apps
+      - name: Post-release health check (read-only)
+        run: |
+          for p in /health/ready /.well-known/openid-configuration /v1/products; do
+            curl -fsS --retry 10 --retry-delay 6 "${{ vars.PUBLIC_API_URL }}$p" > /dev/null && echo "ok $p"
+          done
+      - uses: grafana/setup-k6-action@v1
+      - run: k6 run -e BASE_URL="${{ vars.PUBLIC_API_URL }}" -e READ_ONLY=1 tests/perf/smoke.js

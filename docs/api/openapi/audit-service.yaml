@@ -1,0 +1,561 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Audit Service
+  version: 1.0.0
+  description: 'Append-only, hash-chained audit log with WORM exports.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8012
+  description: Local service
+tags:
+- name: Audit Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: audit-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: audit-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/admin/audit/events:
+    get:
+      operationId: audit.events.search
+      summary: Search audit events
+      tags:
+      - Audit Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entity_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      description: 'Roles: AUDITOR, COMPLIANCE'
+      x-roles:
+      - AUDITOR
+      - COMPLIANCE
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/audit/verify:
+    get:
+      operationId: audit.chain.verify
+      summary: Verify hash chain
+      tags:
+      - Audit Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: from_seq
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: to_seq
+        in: query
+        required: false
+        schema:
+          type: integer
+      description: 'Roles: AUDITOR'
+      x-roles:
+      - AUDITOR
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResult'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/internal/audit/records:
+    post:
+      operationId: audit.records.write
+      summary: Synchronous audit write (internal only)
+      tags:
+      - Audit Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: SYSTEM'
+      x-roles:
+      - SYSTEM
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditRecord'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEvent'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/audit/exports:
+    get:
+      operationId: audit.exports.list
+      summary: WORM exports
+      tags:
+      - Audit Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: AUDITOR'
+      x-roles:
+      - AUDITOR
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Export'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    post:
+      operationId: audit.exports.run
+      summary: Export a day to Blob audit-files (immutable)
+      tags:
+      - Audit Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: day
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      description: 'Roles: AUDITOR'
+      x-roles:
+      - AUDITOR
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Export'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    AuditEvent:
+      type: object
+      properties:
+        seq:
+          type: integer
+        id:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        actor_id:
+          type: string
+        actor_type:
+          type: string
+          enum:
+          - USER
+          - STAFF
+          - SYSTEM
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        correlation_id:
+          type: string
+        payload_redacted:
+          type: object
+          additionalProperties: true
+        prev_hash:
+          type: string
+        hash:
+          type: string
+      additionalProperties: false
+      required:
+      - seq
+      - id
+      - occurred_at
+      - action
+      - hash
+    AuditPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    AuditRecord:
+      type: object
+      properties:
+        action:
+          type: string
+        actor_id:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        correlation_id:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - action
+      - actor_id
+      - entity_type
+    VerifyResult:
+      type: object
+      properties:
+        from_seq:
+          type: integer
+        to_seq:
+          type: integer
+        valid:
+          type: boolean
+        first_broken_seq:
+          type:
+          - integer
+          - 'null'
+      additionalProperties: false
+      required:
+      - valid
+    Export:
+      type: object
+      properties:
+        id:
+          type: string
+        date:
+          type: string
+          format: date
+        blob_path:
+          type: string
+        sha256:
+          type: string
+        records:
+          type: integer
+      additionalProperties: false
+      required:
+      - id
+      - date
+      - blob_path

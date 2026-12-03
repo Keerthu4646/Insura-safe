@@ -1,0 +1,845 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe AI Assistant Service
+  version: 1.0.0
+  description: 'Grounded conversational assistant (Azure AI Foundry) with guardians and citations. Message endpoint streams
+    Server-Sent Events.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8014
+  description: Local service
+tags:
+- name: AI Assistant Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: ai-assistant-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: ai-assistant-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/assistant/conversations:
+    post:
+      operationId: assistant.conversations.create
+      summary: Start conversation
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewConversation'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    get:
+      operationId: assistant.conversations.list
+      summary: My conversations
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/conversations/{conversation_id}:
+    get:
+      operationId: assistant.conversations.get
+      summary: Get conversation
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/conversations/{conversation_id}/messages:
+    post:
+      operationId: assistant.messages.send
+      summary: 'Send message; streams SSE events: token, citation, done, error'
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserMessage'
+      responses:
+        '200':
+          description: SSE stream; final `done` event carries the Message JSON
+          content:
+            text/event-stream:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/messages/{message_id}/feedback:
+    post:
+      operationId: assistant.messages.feedback
+      summary: Rate an answer
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: message_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Feedback'
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/conversations/{conversation_id}/handoff:
+    post:
+      operationId: assistant.conversations.handoff
+      summary: Hand off to a human (creates support task)
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/policies/{policy_id}/summary:
+    post:
+      operationId: assistant.tasks.policySummary
+      summary: Plain-language policy summary with citations (owner or staff)
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTaskResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/quotes/{quote_id}/explain:
+    post:
+      operationId: assistant.tasks.premiumExplanation
+      summary: Explain how a quote premium was calculated
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: quote_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTaskResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/assistant/claims/{claim_id}/analysis:
+    post:
+      operationId: assistant.tasks.claimsAnalysis
+      summary: Advisory claims analysis (coverage, waiting period, documents, fraud signals) — never auto-decides
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CLAIMS_ADJUSTER, CLAIMS_MANAGER'
+      x-roles:
+      - CLAIMS_ADJUSTER
+      - CLAIMS_MANAGER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTaskResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/assistant/metrics:
+    get:
+      operationId: assistant.admin.metrics
+      summary: Assistant metrics
+      tags:
+      - AI Assistant Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      description: 'Roles: ADMIN, AI_OWNER'
+      x-roles:
+      - ADMIN
+      - AI_OWNER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantMetrics'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    Citation:
+      type: object
+      properties:
+        n:
+          type: integer
+        doc_id:
+          type: string
+        version:
+          type: integer
+        title:
+          type: string
+        section:
+          type: string
+        page:
+          type: integer
+        download_url:
+          type: string
+      additionalProperties: false
+      required:
+      - n
+      - doc_id
+      - version
+    NewConversation:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 120
+        context:
+          type: object
+          properties:
+            policy_id:
+              type: string
+            claim_id:
+              type: string
+            quote_id:
+              type: string
+          additionalProperties: false
+      additionalProperties: false
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^cnv_[0-9A-HJKMNP-TV-Z]{26}$
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - HANDED_OFF
+          - CLOSED
+        created_at:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+      additionalProperties: false
+      required:
+      - id
+      - status
+    ConversationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    UserMessage:
+      type: object
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      additionalProperties: false
+      required:
+      - content
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+          - tool
+        content:
+          type: string
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        grounded:
+          type: boolean
+        guardrail_flags:
+          type: array
+          items:
+            type: string
+        suggested_actions:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum:
+                - OPEN_POLICY
+                - START_CLAIM
+                - GET_QUOTE
+                - HANDOFF
+              ref:
+                type: string
+            additionalProperties: false
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - role
+      - content
+    Feedback:
+      type: object
+      properties:
+        rating:
+          type: string
+          enum:
+          - UP
+          - DOWN
+        comment:
+          type: string
+          maxLength: 1000
+      additionalProperties: false
+      required:
+      - rating
+    AiTaskResult:
+      type: object
+      properties:
+        task:
+          type: string
+          enum:
+          - POLICY_SUMMARY
+          - PREMIUM_EXPLANATION
+          - CLAIMS_ANALYSIS
+        content:
+          type: string
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+        grounded:
+          type: boolean
+        advisory_only:
+          type: boolean
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              status:
+                type: string
+                enum:
+                - PASS
+                - WARN
+                - FAIL
+              detail:
+                type: string
+            additionalProperties: false
+        model:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - task
+      - content
+    AssistantMetrics:
+      type: object
+      properties:
+        conversations:
+          type: integer
+        messages:
+          type: integer
+        grounded_pct:
+          type: number
+        guardrail_hits:
+          type: integer
+        handoffs:
+          type: integer
+        tokens:
+          type: integer
+        thumbs_up_pct:
+          type: number
+      additionalProperties: false
+      required:
+      - conversations

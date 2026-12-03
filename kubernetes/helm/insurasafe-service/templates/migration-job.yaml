@@ -1,0 +1,52 @@
+{{- if .Values.migrations.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "svc.name" . }}-migrate-{{ .Values.image.tag | trunc 12 | lower }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        azure.workload.identity/use: "true"
+        app.kubernetes.io/part-of: insurasafe
+    spec:
+      serviceAccountName: {{ include "svc.name" . }}
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.podSecurity.runAsUser }}
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: alembic
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: ["alembic", "upgrade", "head"]
+          env:
+            {{- include "svc.env" . | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            {{- if .Values.keyVault.enabled }}
+            - { name: kv, mountPath: /mnt/secrets, readOnly: true }
+            {{- end }}
+      volumes:
+        {{- if .Values.keyVault.enabled }}
+        - name: kv
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "svc.name" . }}-kv
+        {{- end }}
+{{- end }}

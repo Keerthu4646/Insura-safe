@@ -1,0 +1,952 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Claims Service
+  version: 1.0.0
+  description: 'FNOL, triage, assessment, decision and settlement tracking.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8007
+  description: Local service
+tags:
+- name: Claims Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: claims-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: claims-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/claims:
+    post:
+      operationId: claims.claims.create
+      summary: Submit claim (FNOL)
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    get:
+      operationId: claims.claims.list
+      summary: List my claims
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/claims/{claim_id}:
+    get:
+      operationId: claims.claims.get
+      summary: Get claim
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, CLAIMS_ADJUSTER, CLAIMS_MANAGER'
+      x-roles:
+      - CUSTOMER
+      - CLAIMS_ADJUSTER
+      - CLAIMS_MANAGER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/claims/{claim_id}/documents:
+    post:
+      operationId: claims.documents.attach
+      summary: Attach uploaded document
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, CLAIMS_ADJUSTER'
+      x-roles:
+      - CUSTOMER
+      - CLAIMS_ADJUSTER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachDocument'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/claims/{claim_id}/withdraw:
+    post:
+      operationId: claims.claims.withdraw
+      summary: Withdraw claim
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/claims/{claim_id}/timeline:
+    get:
+      operationId: claims.claims.timeline
+      summary: Status timeline
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, CLAIMS_ADJUSTER'
+      x-roles:
+      - CUSTOMER
+      - CLAIMS_ADJUSTER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimelineEntry'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/claims/queue:
+    get:
+      operationId: claims.admin.queue
+      summary: Work queue
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: route
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: assigned_to
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: CLAIMS_ADJUSTER, CLAIMS_MANAGER'
+      x-roles:
+      - CLAIMS_ADJUSTER
+      - CLAIMS_MANAGER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/claims/{claim_id}/assign:
+    post:
+      operationId: claims.admin.assign
+      summary: Assign adjuster
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CLAIMS_MANAGER'
+      x-roles:
+      - CLAIMS_MANAGER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/claims/{claim_id}/assessment:
+    post:
+      operationId: claims.admin.assess
+      summary: Record assessment
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CLAIMS_ADJUSTER'
+      x-roles:
+      - CLAIMS_ADJUSTER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assessment'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/claims/{claim_id}/decision:
+    post:
+      operationId: claims.admin.decide
+      summary: Decide claim (authority limits, 4-eyes above limit)
+      tags:
+      - Claims Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: claim_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CLAIMS_ADJUSTER, CLAIMS_MANAGER'
+      x-roles:
+      - CLAIMS_ADJUSTER
+      - CLAIMS_MANAGER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimDecision'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    ClaimRequest:
+      type: object
+      properties:
+        policy_id:
+          type: string
+          pattern: ^pol_[0-9A-HJKMNP-TV-Z]{26}$
+        claim_type:
+          type: string
+          enum:
+          - OWN_DAMAGE
+          - THEFT
+          - THIRD_PARTY
+          - HOSPITALISATION_CASHLESS
+          - HOSPITALISATION_REIMBURSEMENT
+          - CRITICAL_ILLNESS
+          - DEATH
+          - ACCIDENTAL_DISABILITY
+          - PROPERTY_DAMAGE
+          - TRIP_CANCELLATION
+          - BAGGAGE_LOSS
+          - MEDICAL_EMERGENCY_ABROAD
+          - CYBER_FRAUD
+          - PET_VET
+          - GADGET_DAMAGE
+          - OTHER
+        loss_date:
+          type: string
+          format: date
+        loss_location:
+          type: string
+        description:
+          type: string
+          minLength: 20
+          maxLength: 5000
+        amount_claimed:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              coverage_code:
+                type: string
+              description:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+            required:
+            - coverage_code
+            - amount
+        police_report_no:
+          type: string
+        hospital_name:
+          type: string
+      additionalProperties: false
+      required:
+      - policy_id
+      - claim_type
+      - loss_date
+      - description
+      - amount_claimed
+    Claim:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^clm_[0-9A-HJKMNP-TV-Z]{26}$
+        claim_no:
+          type: string
+          pattern: ^CLM-\d{4}-\d{7}$
+        policy_id:
+          type: string
+        claim_type:
+          type: string
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - DOCS_PENDING
+          - UNDER_REVIEW
+          - ASSESSED
+          - APPROVED
+          - PARTIALLY_APPROVED
+          - REJECTED
+          - SETTLED
+          - WITHDRAWN
+          - REOPENED
+          - CLOSED
+        loss_date:
+          type: string
+          format: date
+        amount_claimed:
+          $ref: '#/components/schemas/Money'
+        amount_approved:
+          oneOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        required_documents:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              received:
+                type: boolean
+            additionalProperties: false
+        reason_codes:
+          type: array
+          items:
+            type: string
+        sla_due_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - claim_no
+      - policy_id
+      - status
+      - loss_date
+    ClaimPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    AttachDocument:
+      type: object
+      properties:
+        document_id:
+          type: string
+          pattern: ^doc_[0-9A-HJKMNP-TV-Z]{26}$
+        category:
+          type: string
+      additionalProperties: false
+      required:
+      - document_id
+      - category
+    WithdrawRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      additionalProperties: false
+      required:
+      - reason
+    TimelineEntry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        from_status:
+          type: string
+        to_status:
+          type: string
+        note:
+          type: string
+      additionalProperties: false
+      required:
+      - at
+      - to_status
+    QueueItem:
+      type: object
+      properties:
+        claim_id:
+          type: string
+        claim_no:
+          type: string
+        product_code:
+          type: string
+        amount_claimed:
+          $ref: '#/components/schemas/Money'
+        fraud_score:
+          type: integer
+        route:
+          type: string
+          enum:
+          - FAST_TRACK
+          - STANDARD
+          - SIU
+        sla_due_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - claim_id
+    QueuePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueItem'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    AssignRequest:
+      type: object
+      properties:
+        adjuster_id:
+          type: string
+          pattern: ^usr_[0-9A-HJKMNP-TV-Z]{26}$
+      additionalProperties: false
+      required:
+      - adjuster_id
+    Assessment:
+      type: object
+      properties:
+        assessed_amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        deductions:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+              reason:
+                type: string
+            additionalProperties: false
+        notes:
+          type: string
+        reserve_amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+      additionalProperties: false
+      required:
+      - assessed_amount
+    ClaimDecision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - PARTIAL
+          - REJECT
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        reason_codes:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+      additionalProperties: false
+      required:
+      - decision
+      - reason_codes

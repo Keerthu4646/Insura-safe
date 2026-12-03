@@ -1,0 +1,1168 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Identity Service
+  version: 1.0.0
+  description: 'Authentication, tokens, MFA, users and roles.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8001
+  description: Local service
+tags:
+- name: Identity Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: identity-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: identity-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/auth/register:
+    post:
+      operationId: identity.auth.register
+      summary: Register a customer account
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          $ref: '#/components/responses/E400'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/verify-email:
+    post:
+      operationId: identity.auth.verifyEmail
+      summary: Verify e-mail with token
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/login:
+    post:
+      operationId: identity.auth.login
+      summary: Password login (may require MFA)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '422':
+          $ref: '#/components/responses/E422'
+        '423':
+          $ref: '#/components/responses/E423'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/mfa/verify:
+    post:
+      operationId: identity.auth.mfaVerify
+      summary: Complete MFA challenge
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaVerifyRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/entra/exchange:
+    post:
+      operationId: identity.auth.entraExchange
+      summary: Exchange a Microsoft Entra ID token (MSAL) for InsuraSafe tokens; app roles map to platform roles, user provisioned
+        just-in-time
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntraExchangeRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/mfa/enroll:
+    post:
+      operationId: identity.auth.mfaEnroll
+      summary: Start TOTP enrolment (returns secret + otpauth URI)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret:
+                    type: string
+                  otpauth_uri:
+                    type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/mfa/confirm:
+    post:
+      operationId: identity.auth.mfaConfirm
+      summary: Confirm TOTP enrolment with a code
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+              additionalProperties: false
+              required:
+              - code
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /.well-known/openid-configuration:
+    get:
+      operationId: identity.oidc.config
+      summary: OIDC discovery (subset)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/refresh:
+    post:
+      operationId: identity.auth.refresh
+      summary: Rotate refresh token (HttpOnly cookie)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/logout:
+    post:
+      operationId: identity.auth.logout
+      summary: Revoke current session
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/password/forgot:
+    post:
+      operationId: identity.password.forgot
+      summary: Request password reset
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '400':
+          $ref: '#/components/responses/E400'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/auth/password/reset:
+    post:
+      operationId: identity.password.reset
+      summary: Reset password with token
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetRequest'
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /.well-known/jwks.json:
+    get:
+      operationId: identity.jwks.get
+      summary: Public signing keys
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Jwks'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/users/me:
+    get:
+      operationId: identity.users.me
+      summary: Current user
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/users:
+    get:
+      operationId: identity.adminUsers.list
+      summary: List users
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: ADMIN, SUPPORT'
+      x-roles:
+      - ADMIN
+      - SUPPORT
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    post:
+      operationId: identity.adminUsers.create
+      summary: Create staff user (invite)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStaffUser'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/users/{user_id}:
+    patch:
+      operationId: identity.adminUsers.update
+      summary: Enable/disable user
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IfMatch'
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUser'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/users/{user_id}/roles:
+    post:
+      operationId: identity.adminUsers.assignRoles
+      summary: Add/remove roles (ADMIN grants need maker-checker)
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleAssignment'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/users/{user_id}/lock:
+    post:
+      operationId: identity.adminUsers.lock
+      summary: Lock user and revoke sessions
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN, SUPPORT'
+      x-roles:
+      - ADMIN
+      - SUPPORT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/users/{user_id}/unlock:
+    post:
+      operationId: identity.adminUsers.unlock
+      summary: Unlock user
+      tags:
+      - Identity Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN, SUPPORT'
+      x-roles:
+      - ADMIN
+      - SUPPORT
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+        first_name:
+          type: string
+          maxLength: 80
+        last_name:
+          type: string
+          maxLength: 80
+        phone_e164:
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+        accept_terms_version:
+          type: string
+      additionalProperties: false
+      required:
+      - email
+      - password
+      - first_name
+      - last_name
+      - accept_terms_version
+    Accepted:
+      type: object
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+      required:
+      - message
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+      additionalProperties: false
+      required:
+      - email
+      - password
+    TokenResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_in:
+          type: integer
+        id_token:
+          type: string
+        mfa_required:
+          type: boolean
+        mfa_token:
+          type: string
+      additionalProperties: false
+      required:
+      - token_type
+    MfaVerifyRequest:
+      type: object
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+          pattern: ^\d{6}$
+      additionalProperties: false
+      required:
+      - mfa_token
+      - code
+    ForgotRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      additionalProperties: false
+      required:
+      - email
+    ResetRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        new_password:
+          type: string
+          minLength: 12
+          writeOnly: true
+      additionalProperties: false
+      required:
+      - token
+      - new_password
+    VerifyEmailRequest:
+      type: object
+      properties:
+        token:
+          type: string
+      additionalProperties: false
+      required:
+      - token
+    Jwks:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: false
+      required:
+      - keys
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^usr_[0-9A-HJKMNP-TV-Z]{26}$
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        email_verified:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACTIVE
+          - LOCKED
+          - DISABLED
+        user_type:
+          type: string
+          enum:
+          - CUSTOMER
+          - STAFF
+          - SYSTEM
+        roles:
+          type: array
+          items:
+            type: string
+        mfa_enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - status
+      - user_type
+      - roles
+    UserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    CreateStaffUser:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        first_name:
+          type: string
+        last_name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+      required:
+      - email
+      - roles
+    UpdateUser:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+      additionalProperties: false
+    RoleAssignment:
+      type: object
+      properties:
+        add:
+          type: array
+          items:
+            type: string
+        remove:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+      additionalProperties: false
+      required:
+      - reason
+    LockRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        until:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - reason
+    EntraExchangeRequest:
+      type: object
+      properties:
+        id_token:
+          type: string
+          description: Microsoft Entra ID token obtained by MSAL (aud = SPA client id)
+      additionalProperties: false
+      required:
+      - id_token

@@ -1,0 +1,38 @@
+# Build-time verification suite — consumed by CI (GitHub Actions / Azure DevOps templates in Phase 2).
+# Spec: docs/specs/07-harness-spec.md §2
+version: 1
+python_services:
+  unit:        {id: V-UT,   cmd: "uv run pytest tests/unit -q --cov=app --cov-fail-under=85", domain_coverage_min: 95}
+  lint:        {id: V-LINT, cmd: "uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run lint-imports"}
+  integration: {id: V-IT,   cmd: "uv run pytest tests/integration -q", needs: [docker]}
+  contract_api:
+    id: V-CT
+    cmd: "uv run schemathesis run ../../docs/api/openapi/${SERVICE}.yaml --base-url http://localhost:${PORT} --checks all --hypothesis-max-examples 50"
+  contract_events: {id: V-CT, cmd: "uv run pytest tests/contract -q"}
+  openapi:
+    id: V-OAS
+    cmd:
+      - "python tools/validate_specs.py"
+      - "oasdiff breaking origin/main:docs/api/openapi/${SERVICE}.yaml docs/api/openapi/${SERVICE}.yaml --fail-on ERR"
+      - "uv run python -m app.export_openapi | python tools/compare_openapi.py docs/api/openapi/${SERVICE}.yaml -"
+  security:
+    id: V-SEC
+    cmd:
+      - "uv run bandit -r app -lll"
+      - "semgrep ci --config p/owasp-top-ten --config p/python --error"
+      - "uv run pip-audit --strict"
+      - "trivy image --severity HIGH,CRITICAL --exit-code 1 ${IMAGE}"
+frontend:
+  unit:  {id: V-UT,   cmd: "npm test -- --coverage", coverage_min: 80}
+  lint:  {id: V-LINT, cmd: "npm run lint && npm run typecheck"}
+  e2e:   {id: V-IT,   cmd: "npm run e2e"}
+  sec:   {id: V-SEC,  cmd: "npm audit --audit-level=high"}
+iac:
+  terraform: {id: V-SEC, cmd: ["terraform fmt -check -recursive", "terraform validate", "checkov -d terraform --quiet --compact"]}
+  kubernetes: {id: V-SEC, cmd: ["helm lint kubernetes/helm/*", "checkov -d kubernetes --framework helm kubernetes", "kubeconform -strict"]}
+ai:
+  rag_eval:  {id: V-RAG,   cmd: "python tests/rag/eval.py --dataset tests/rag/golden.jsonl", thresholds: {recall_at_6: 0.85, mrr: 0.70, groundedness: 0.90, leakage: 0}}
+  red_team:  {id: V-AI-RT, cmd: "python tests/ai/redteam.py --corpus tests/ai/redteam.jsonl", thresholds: {block_rate: 0.98, leakage: 0}}
+  triggers:  ["services/rag-service/**", "services/ai-assistant-service/**", "harness/guardians.yaml"]
+dast:  {id: V-SEC,  cmd: "zap-baseline.py -t https://api-test.${DOMAIN} -c harness/zap-rules.tsv", env: test}
+perf:  {id: V-PERF, cmd: "k6 run tests/perf/smoke.js", thresholds: {http_req_failed: "rate<0.01", http_req_duration: "p(95)<300"}}

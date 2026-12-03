@@ -1,0 +1,220 @@
+# InsuraSafe — Azure DevOps multi-stage pipeline
+# Stages: Build → Test → CodeQuality → SecurityScan → DockerBuild → Push → DeployDev(AKS) → SmokeTest → Approval → ProductionRelease
+#
+# Setup (once):
+#  * Service connection `sc-insurasafe-dev` / `sc-insurasafe-prod`: Azure Resource Manager, Workload identity federation.
+#  * Variable group `insurasafe-dev` / `insurasafe-prod` (link to Key Vault for secrets): ACR_NAME, PUBLIC_API_URL, TFSTATE_*.
+#  * Environments `insurasafe-dev`, `insurasafe-prod` — add Approvals & checks on `insurasafe-prod` (the approval gate).
+trigger:
+  branches: { include: [main] }
+  tags: { include: ["v*"] }
+pr:
+  branches: { include: [main, develop] }
+
+variables:
+  - name: TAG
+    value: $(Build.SourceVersion)
+  - name: pythonVersion
+    value: "3.12"
+  - name: services
+    value: identity-service customer-service quote-service premium-service policy-service claims-service payment-service document-service notification-service rag-service ai-assistant-service analytics-service audit-service admin-service api-gateway
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Build
+    jobs:
+      - job: build
+        steps:
+          - template: templates/setup-python.yml
+          - script: |
+              pip install "./libs/insurasafe-common"
+              for s in $(services); do pip install -r services/$s/requirements.txt; done
+              python -m compileall -q services libs
+            displayName: Install & compile all services
+          - script: cd frontend && npm ci && npm run build
+            env: { CYPRESS_INSTALL_BINARY: "0" }
+            displayName: Frontend build
+
+  - stage: Test
+    dependsOn: Build
+    jobs:
+      - job: unit
+        steps:
+          - template: templates/setup-python.yml
+          - script: |
+              pip install pytest pytest-asyncio pytest-cov "./libs/insurasafe-common[otel]"
+              for s in $(services); do pip install -r services/$s/requirements.txt; done
+              bash tools/run_unit_tests.sh
+            displayName: Python unit tests (all services)
+          - script: cd frontend && npm ci && npm test -- --ci --reporters=default --reporters=jest-junit
+            env: { CYPRESS_INSTALL_BINARY: "0", JEST_JUNIT_OUTPUT_DIR: "$(Build.ArtifactStagingDirectory)" }
+            displayName: Jest
+          - task: PublishTestResults@2
+            condition: always()
+            inputs: { testResultsFormat: JUnit, testResultsFiles: "**/junit*.xml" }
+      - job: specs
+        steps:
+          - template: templates/setup-python.yml
+          - script: pip install pyyaml jsonschema && python tools/validate_specs.py && python tools/merge_openapi.py
+            displayName: Spec & traceability gates
+
+  - stage: CodeQuality
+    dependsOn: Build
+    jobs:
+      - job: lint
+        steps:
+          - template: templates/setup-python.yml
+          - script: pip install ruff && ruff check services libs tools
+            displayName: Ruff
+          - script: cd frontend && npm ci && npm run typecheck
+            env: { CYPRESS_INSTALL_BINARY: "0" }
+            displayName: TypeScript typecheck
+          # Optional: SonarCloud — uncomment with a SonarCloud service connection
+          # - task: SonarCloudPrepare@2 ...
+
+  - stage: SecurityScan
+    dependsOn: Build
+    jobs:
+      - job: scan
+        steps:
+          - template: templates/setup-python.yml
+          - script: |
+              pip install bandit pip-audit checkov
+              bandit -q -r services libs -x '*/tests/*,*/migrations/*' -ll
+              for r in services/*/requirements.txt; do pip-audit -r "$r" --progress-spinner off; done
+              checkov -d terraform --config-file terraform/.checkov.yaml
+              checkov -d kubernetes/manifests --framework kubernetes --compact --quiet --soft-fail-on LOW
+            displayName: SAST, SCA, IaC
+          - script: |
+              docker run --rm -v "$(Build.SourcesDirectory):/repo" zricethezav/gitleaks:latest detect -s /repo --no-banner
+            displayName: Secret scan (gitleaks)
+
+  - stage: DockerBuild
+    dependsOn: [Test, CodeQuality, SecurityScan]
+    jobs:
+      - job: images
+        strategy:
+          matrix:
+            identity: { svc: identity-service }
+            customer: { svc: customer-service }
+            quote: { svc: quote-service }
+            premium: { svc: premium-service }
+            policy: { svc: policy-service }
+            claims: { svc: claims-service }
+            payment: { svc: payment-service }
+            document: { svc: document-service }
+            notification: { svc: notification-service }
+            rag: { svc: rag-service }
+            assistant: { svc: ai-assistant-service }
+            analytics: { svc: analytics-service }
+            audit: { svc: audit-service }
+            admin: { svc: admin-service }
+            gateway: { svc: api-gateway }
+            frontend: { svc: frontend }
+        steps:
+          - template: templates/docker-build.yml
+            parameters: { service: $(svc), push: false }
+
+  - stage: Push
+    dependsOn: DockerBuild
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    variables: [{ group: insurasafe-dev }]
+    jobs:
+      - job: push
+        strategy:
+          matrix:
+            identity: { svc: identity-service }
+            customer: { svc: customer-service }
+            quote: { svc: quote-service }
+            premium: { svc: premium-service }
+            policy: { svc: policy-service }
+            claims: { svc: claims-service }
+            payment: { svc: payment-service }
+            document: { svc: document-service }
+            notification: { svc: notification-service }
+            rag: { svc: rag-service }
+            assistant: { svc: ai-assistant-service }
+            analytics: { svc: analytics-service }
+            audit: { svc: audit-service }
+            admin: { svc: admin-service }
+            gateway: { svc: api-gateway }
+            frontend: { svc: frontend }
+        steps:
+          - template: templates/docker-build.yml
+            parameters: { service: $(svc), push: true, serviceConnection: sc-insurasafe-dev }
+
+  - stage: DeployDev
+    displayName: Deploy AKS (dev)
+    dependsOn: Push
+    variables: [{ group: insurasafe-dev }]
+    jobs:
+      - deployment: aks_dev
+        environment: insurasafe-dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - template: templates/deploy-aks.yml
+                  parameters: { env: dev, serviceConnection: sc-insurasafe-dev }
+
+  - stage: SmokeTest
+    dependsOn: DeployDev
+    variables: [{ group: insurasafe-dev }]
+    jobs:
+      - job: smoke
+        steps:
+          - template: templates/setup-python.yml
+          - script: pip install httpx && python tests/e2e/smoke_test.py --base "$(PUBLIC_API_URL)"
+            displayName: Functional smoke (dev)
+          - script: |
+              curl -sSL https://github.com/grafana/k6/releases/download/v0.54.0/k6-v0.54.0-linux-amd64.tar.gz | tar xz
+              ./k6-v0.54.0-linux-amd64/k6 run -e BASE_URL="$(PUBLIC_API_URL)" tests/perf/smoke.js
+            displayName: k6 performance smoke
+
+  - stage: Approval
+    displayName: Approval gate
+    dependsOn: SmokeTest
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    jobs:
+      - job: wait
+        pool: server
+        timeoutInMinutes: 4320
+        steps:
+          - task: ManualValidation@1
+            inputs:
+              notifyUsers: "[InsuraSafe]\\Release Approvers"
+              instructions: "Review dev smoke results, change ticket and release notes, then approve production release $(Build.SourceBranchName)."
+              onTimeout: reject
+
+  - stage: ProductionRelease
+    dependsOn: Approval
+    variables: [{ group: insurasafe-prod }]
+    jobs:
+      - deployment: aks_prod
+        environment: insurasafe-prod   # also has its own Approvals & checks (business hours, Azure Monitor alerts quiet)
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureCLI@2
+                  displayName: Promote images (same digest) dev ACR → prod ACR
+                  inputs:
+                    azureSubscription: sc-insurasafe-prod
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      for i in $(services) frontend; do
+                        az acr import -n $(ACR_NAME) --source $(DEV_ACR_NAME).azurecr.io/insurasafe/$i:$(TAG) \
+                          -t insurasafe/$i:$(TAG) -t insurasafe/$i:$(Build.SourceBranchName) --force
+                      done
+                - template: templates/deploy-aks.yml
+                  parameters: { env: prod, serviceConnection: sc-insurasafe-prod }
+                - script: |
+                    for p in /health/ready /.well-known/openid-configuration /v1/products; do
+                      curl -fsS --retry 10 --retry-delay 6 "$(PUBLIC_API_URL)$p" > /dev/null && echo "ok $p"
+                    done
+                  displayName: Post-release health check (read-only)

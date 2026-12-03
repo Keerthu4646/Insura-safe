@@ -1,0 +1,31 @@
+# Namespace + baseline policies for InsuraSafe (apply once before the service releases)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: insurasafe
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+# Default deny: only traffic explicitly allowed by each service's NetworkPolicy is accepted
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: insurasafe
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: insurasafe-quota
+  namespace: insurasafe
+spec:
+  hard:
+    requests.cpu: "24"
+    requests.memory: 48Gi
+    limits.cpu: "48"
+    limits.memory: 96Gi
+    pods: "200"

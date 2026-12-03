@@ -1,0 +1,1285 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Policy Service
+  version: 1.0.0
+  description: 'Product catalog, proposals, underwriting, issuance, endorsements, renewals, cancellations.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8003
+  description: Local service
+tags:
+- name: Policy Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: policy-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: policy-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/products:
+    get:
+      operationId: policy.products.list
+      summary: List catalog products
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: line
+        in: query
+        required: false
+        schema:
+          type: string
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/products/{product_code}:
+    get:
+      operationId: policy.products.get
+      summary: Get product
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: product_code
+        in: path
+        required: true
+        schema:
+          type: string
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies:
+    post:
+      operationId: policy.proposals.create
+      summary: Submit proposal from accepted quote
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+    get:
+      operationId: policy.policies.list
+      summary: List my policies
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: line
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/proposals/{proposal_id}:
+    get:
+      operationId: policy.proposals.get
+      summary: Get proposal
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, UNDERWRITER'
+      x-roles:
+      - CUSTOMER
+      - UNDERWRITER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/proposals:
+    get:
+      operationId: policy.proposals.list
+      summary: My proposals
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Proposal'
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - items
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}/history:
+    get:
+      operationId: policy.policies.history
+      summary: Status history
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, STAFF'
+      x-roles:
+      - CUSTOMER
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/policies:
+    get:
+      operationId: policy.admin.list
+      summary: Search all policies
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: STAFF'
+      x-roles:
+      - STAFF
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/search:
+    get:
+      operationId: policy.policies.search
+      summary: Search my policies and catalog (keyword + semantic via RAG)
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 300
+      - name: mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - keyword
+          - semantic
+          - hybrid
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}:
+    get:
+      operationId: policy.policies.get
+      summary: Get policy
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, UNDERWRITER, CLAIMS_ADJUSTER, SUPPORT'
+      x-roles:
+      - CUSTOMER
+      - UNDERWRITER
+      - CLAIMS_ADJUSTER
+      - SUPPORT
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}/endorsements:
+    post:
+      operationId: policy.endorsements.create
+      summary: Request endorsement
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndorsementRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Endorsement'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}/cancel:
+    post:
+      operationId: policy.policies.cancel
+      summary: Cancel policy
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER, ADMIN'
+      x-roles:
+      - CUSTOMER
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cancellation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}/renew:
+    post:
+      operationId: policy.policies.renew
+      summary: Create renewal quote
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/policies/review-queue:
+    get:
+      operationId: policy.admin.reviewQueue
+      summary: Referred proposals
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      description: 'Roles: UNDERWRITER, ADMIN'
+      x-roles:
+      - UNDERWRITER
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/policies/{proposal_id}/decision:
+    post:
+      operationId: policy.admin.decide
+      summary: Underwriting decision
+      tags:
+      - Policy Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: proposal_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: UNDERWRITER'
+      x-roles:
+      - UNDERWRITER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proposal'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    Coverage:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        mandatory:
+          type: boolean
+        max_limit:
+          $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - code
+      - name
+      - mandatory
+    Product:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z]{3}-[A-Z0-9-]{2,12}$
+        line:
+          type: string
+          enum:
+          - MOTOR
+          - HEALTH
+          - LIFE
+          - HOME
+          - TRAVEL
+          - PERSONAL_ACCIDENT
+          - CYBER
+          - PET
+          - GADGET
+          - COMMERCIAL
+        name:
+          type: string
+        summary:
+          type: string
+        version:
+          type: integer
+        coverages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coverage'
+        riders:
+          type: array
+          items:
+            type: string
+        eligibility:
+          type: object
+          additionalProperties: true
+        risk_schema:
+          type: object
+          description: JSON Schema for risk_details of this product
+        wording_document_id:
+          type: string
+          pattern: ^doc_[0-9A-HJKMNP-TV-Z]{26}$
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - WITHDRAWN
+      additionalProperties: false
+      required:
+      - code
+      - line
+      - name
+      - version
+      - status
+    ProposalRequest:
+      type: object
+      properties:
+        quote_id:
+          type: string
+          pattern: ^quo_[0-9A-HJKMNP-TV-Z]{26}$
+        quote_version:
+          type: integer
+        declarations:
+          type: object
+          properties:
+            health_disclosed:
+              type: boolean
+            prior_claims_disclosed:
+              type: boolean
+            truthful:
+              const: true
+          additionalProperties: false
+          required:
+          - truthful
+        payment_plan:
+          type: string
+          enum:
+          - ANNUAL
+          - HALF_YEARLY
+          - QUARTERLY
+          - MONTHLY
+        nominee_ids:
+          type: array
+          items:
+            type: string
+        start_date:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - quote_id
+      - quote_version
+      - declarations
+      - payment_plan
+      - start_date
+    Proposal:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^pro_[0-9A-HJKMNP-TV-Z]{26}$
+        quote_id:
+          type: string
+          pattern: ^quo_[0-9A-HJKMNP-TV-Z]{26}$
+        status:
+          type: string
+          enum:
+          - SUBMITTED
+          - REFERRED
+          - APPROVED
+          - DECLINED
+          - AWAITING_PAYMENT
+          - ISSUED
+          - EXPIRED
+        risk_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        risk_reasons:
+          type: array
+          items:
+            type: string
+        policy_id:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - status
+    Policy:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^pol_[0-9A-HJKMNP-TV-Z]{26}$
+        policy_no:
+          type: string
+          pattern: ^POL-[A-Z]{3}-\d{4}-\d{6}$
+        product_code:
+          type: string
+        product_name:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - GRACE
+          - LAPSED
+          - CANCELLED
+          - EXPIRED
+          - RENEWED
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        sum_insured:
+          $ref: '#/components/schemas/Money'
+        annual_premium:
+          $ref: '#/components/schemas/Money'
+        payment_plan:
+          type: string
+        coverages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        insured_items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              document_id:
+                type: string
+              doc_type:
+                type: string
+              version:
+                type: integer
+            additionalProperties: false
+        renewal_due_date:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - id
+      - policy_no
+      - product_code
+      - status
+      - start_date
+      - end_date
+    PolicyPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Policy'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    SearchHit:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - MY_POLICY
+          - PRODUCT
+        id:
+          type: string
+        title:
+          type: string
+        snippet:
+          type: string
+        score:
+          type: number
+        citations:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: false
+      required:
+      - kind
+      - id
+      - title
+    SearchResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchHit'
+        mode:
+          type: string
+          enum:
+          - keyword
+          - semantic
+          - hybrid
+      additionalProperties: false
+      required:
+      - items
+    EndorsementRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - ADDRESS_CHANGE
+          - ADD_MEMBER
+          - REMOVE_MEMBER
+          - SUM_INSURED_CHANGE
+          - VEHICLE_DETAILS
+          - NOMINEE_CHANGE
+          - ADD_RIDER
+        changes:
+          type: object
+          additionalProperties: true
+        effective_date:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - type
+      - changes
+      - effective_date
+    Endorsement:
+      type: object
+      properties:
+        id:
+          type: string
+        seq:
+          type: integer
+        type:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PENDING_APPROVAL
+          - APPLIED
+          - REJECTED
+        premium_delta:
+          $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - seq
+      - status
+    CancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          enum:
+          - FREE_LOOK
+          - CUSTOMER_REQUEST
+          - SOLD_ASSET
+          - DUPLICATE
+          - OTHER
+        effective_date:
+          type: string
+          format: date
+        comment:
+          type: string
+      additionalProperties: false
+      required:
+      - reason
+    Cancellation:
+      type: object
+      properties:
+        policy_id:
+          type: string
+        status:
+          type: string
+        refund_estimate:
+          $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - policy_id
+      - status
+    RenewalResponse:
+      type: object
+      properties:
+        renewal_quote_id:
+          type: string
+          pattern: ^quo_[0-9A-HJKMNP-TV-Z]{26}$
+        premium:
+          $ref: '#/components/schemas/Money'
+        changes:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+      required:
+      - renewal_quote_id
+    ReviewItem:
+      type: object
+      properties:
+        proposal_id:
+          type: string
+        customer_id:
+          type: string
+        product_code:
+          type: string
+        risk_score:
+          type: integer
+        risk_reasons:
+          type: array
+          items:
+            type: string
+        submitted_at:
+          type: string
+          format: date-time
+        sla_due_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - proposal_id
+    ReviewPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewItem'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    Decision:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - APPROVE_WITH_LOADING
+          - DECLINE
+          - REQUEST_INFO
+        loading_pct:
+          type: number
+          minimum: 0
+          maximum: 150
+        exclusions:
+          type: array
+          items:
+            type: string
+        reason_code:
+          type: string
+        notes:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      required:
+      - decision
+      - reason_code

@@ -1,0 +1,706 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Quote Service
+  version: 1.0.0
+  description: 'Risk capture and versioned quotes. risk_details is validated against the product risk_schema.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8004
+  description: Local service
+tags:
+- name: Quote Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: quote-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: quote-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/quotes:
+    post:
+      operationId: quote.quotes.create
+      summary: Create quote
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: CUSTOMER, AGENT'
+      x-roles:
+      - CUSTOMER
+      - AGENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: quote.quotes.list
+      summary: List my quotes
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, AGENT'
+      x-roles:
+      - CUSTOMER
+      - AGENT
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/quotes/{quote_id}:
+    get:
+      operationId: quote.quotes.get
+      summary: Get quote
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: quote_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, AGENT, UNDERWRITER'
+      x-roles:
+      - CUSTOMER
+      - AGENT
+      - UNDERWRITER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/quotes/{quote_id}/recalculate:
+    post:
+      operationId: quote.quotes.recalculate
+      summary: Recalculate as new version
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: quote_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, AGENT'
+      x-roles:
+      - CUSTOMER
+      - AGENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecalcRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/quotes/{quote_id}/accept:
+    post:
+      operationId: quote.quotes.accept
+      summary: Accept quote
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: quote_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/quotes/compare:
+    post:
+      operationId: quote.quotes.compare
+      summary: Compare quotes
+      tags:
+      - Quote Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: CUSTOMER, AGENT'
+      x-roles:
+      - CUSTOMER
+      - AGENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompareRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comparison'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    PremiumBreakdown:
+      type: object
+      properties:
+        base_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        loadings:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        discounts:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        riders:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        net_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        taxes:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+              rate_pct:
+                type: number
+              amount:
+                type: string
+                pattern: ^-?\d{1,12}(\.\d{1,2})?$
+                description: Decimal as string
+            additionalProperties: false
+        total_premium:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+        ruleset_id:
+          type: string
+        ruleset_version:
+          type: string
+        explanations:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+      required:
+      - base_premium
+      - net_premium
+      - total_premium
+      - currency
+      - ruleset_version
+    QuoteRequest:
+      type: object
+      properties:
+        product_code:
+          type: string
+        sum_insured:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        term_years:
+          type: integer
+          minimum: 1
+          maximum: 40
+        riders:
+          type: array
+          items:
+            type: string
+        risk_details:
+          type: object
+          description: Product-specific; see GET /v1/products/{code}.risk_schema
+        channel:
+          type: string
+          enum:
+          - WEB
+          - MOBILE
+          - AGENT
+          - ASSISTANT
+      additionalProperties: false
+      required:
+      - product_code
+      - sum_insured
+      - risk_details
+    Quote:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^quo_[0-9A-HJKMNP-TV-Z]{26}$
+        product_code:
+          type: string
+        status:
+          type: string
+          enum:
+          - QUOTED
+          - ACCEPTED
+          - EXPIRED
+          - SUPERSEDED
+        version:
+          type: integer
+        valid_until:
+          type: string
+          format: date
+        sum_insured:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        premium:
+          $ref: '#/components/schemas/PremiumBreakdown'
+        document_id:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - product_code
+      - status
+      - version
+      - valid_until
+      - premium
+    QuotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    CompareRequest:
+      type: object
+      properties:
+        quote_ids:
+          type: array
+          items:
+            type: string
+          minItems: 2
+          maxItems: 4
+      additionalProperties: false
+      required:
+      - quote_ids
+    Comparison:
+      type: object
+      properties:
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        matrix:
+          type: array
+          items:
+            type: object
+            properties:
+              feature:
+                type: string
+              values:
+                type: array
+                items:
+                  type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - quotes
+    RecalcRequest:
+      type: object
+      properties:
+        sum_insured:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        riders:
+          type: array
+          items:
+            type: string
+        risk_details:
+          type: object
+          additionalProperties: true
+      additionalProperties: false

@@ -1,0 +1,174 @@
+# InsuraSafe — full local stack (15 microservices + frontend + Postgres/pgvector + Redis + Azurite + Mailpit)
+#   docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env up -d --build
+# Open: http://localhost:3000 (app)  http://localhost:8000 (API gateway)  http://localhost:8025 (e-mails)
+name: insurasafe
+
+x-service: &service
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    azurite: { condition: service_started }
+  environment: &env
+    APP_ENV: local
+    AUTO_CREATE_SCHEMA: "false"
+    RUN_MIGRATIONS: "true"
+    REDIS_URL: redis://redis:6379/0
+    EVENT_BUS_DRIVER: redis
+    JWKS_URL: http://identity-service:8001/.well-known/jwks.json
+    CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+    BLOB_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+    BLOB_PUBLIC_ENDPOINT: http://localhost:10000/devstoreaccount1
+    PUBLIC_APP_URL: http://localhost:3000
+    SMTP_HOST: mailpit
+    SMTP_PORT: "1025"
+    VECTOR_STORE: pgvector
+    IDENTITY_URL: http://identity-service:8001
+    CUSTOMER_URL: http://customer-service:8002
+    POLICY_URL: http://policy-service:8003
+    QUOTE_URL: http://quote-service:8004
+    PREMIUM_URL: http://premium-service:8005
+    PAYMENT_URL: http://payment-service:8006
+    CLAIMS_URL: http://claims-service:8007
+    NOTIFICATION_URL: http://notification-service:8008
+    DOCUMENT_URL: http://document-service:8009
+    RAG_URL: http://rag-service:8010
+    ADMIN_URL: http://admin-service:8011
+    AUDIT_URL: http://audit-service:8012
+    ANALYTICS_URL: http://analytics-service:8013
+    ASSISTANT_URL: http://ai-assistant-service:8014
+
+services:
+  # ------------------------------------------------------------------ infrastructure
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: insurasafe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insurasafe}
+      POSTGRES_DB: insurasafe
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insurasafe -d rag_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  azurite:  # Azure Blob Storage emulator
+    image: mcr.microsoft.com/azure-storage/azurite:latest
+    restart: unless-stopped
+    command: ["azurite-blob", "--blobHost", "0.0.0.0", "--location", "/data", "--loose", "--skipApiVersionCheck"]
+    volumes: [blobdata:/data]
+    ports: ["10000:10000"]
+
+  mailpit:  # captures all e-mails locally: http://localhost:8025
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["8025:8025", "1025:1025"]
+
+  # ------------------------------------------------------------------ microservices
+  identity-service:
+    <<: *service
+    build: { context: .., dockerfile: services/identity-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/identity_db" }
+
+  customer-service:
+    <<: *service
+    build: { context: .., dockerfile: services/customer-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/customer_db" }
+
+  policy-service:
+    <<: *service
+    build: { context: .., dockerfile: services/policy-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/policy_db" }
+
+  quote-service:
+    <<: *service
+    build: { context: .., dockerfile: services/quote-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/quote_db" }
+
+  premium-service:
+    <<: *service
+    build: { context: .., dockerfile: services/premium-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/premium_db" }
+
+  payment-service:
+    <<: *service
+    build: { context: .., dockerfile: services/payment-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/payment_db" }
+
+  claims-service:
+    <<: *service
+    build: { context: .., dockerfile: services/claims-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/claims_db" }
+
+  notification-service:
+    <<: *service
+    build: { context: .., dockerfile: services/notification-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/notification_db" }
+
+  document-service:
+    <<: *service
+    build: { context: .., dockerfile: services/document-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/document_db" }
+
+  rag-service:
+    <<: *service
+    build: { context: .., dockerfile: services/rag-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/rag_db" }
+
+  admin-service:
+    <<: *service
+    build: { context: .., dockerfile: services/admin-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/admin_db" }
+
+  audit-service:
+    <<: *service
+    build: { context: .., dockerfile: services/audit-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/audit_db" }
+
+  analytics-service:
+    <<: *service
+    build: { context: .., dockerfile: services/analytics-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/analytics_db" }
+
+  ai-assistant-service:
+    <<: *service
+    build: { context: .., dockerfile: services/ai-assistant-service/Dockerfile }
+    environment: { <<: *env, DATABASE_URL: "postgresql+asyncpg://insurasafe:${POSTGRES_PASSWORD:-insurasafe}@postgres:5432/assistant_db" }
+
+  api-gateway:
+    <<: *service
+    build: { context: .., dockerfile: services/api-gateway/Dockerfile }
+    environment: { <<: *env }
+    depends_on:
+      redis: { condition: service_healthy }
+      identity-service: { condition: service_healthy }
+    ports: ["8000:8000"]
+
+  frontend:
+    build: { context: ../frontend }
+    restart: unless-stopped
+    depends_on: [api-gateway]
+    ports: ["3000:8080"]
+
+volumes:
+  pgdata:
+  redisdata:
+  blobdata:

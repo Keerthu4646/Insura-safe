@@ -1,0 +1,5 @@
+line-length = 160
+target-version = "py312"
+[lint]
+select = ["E", "F", "B", "UP", "S", "ASYNC", "I"]
+ignore = ["B008", "S101", "S105", "S106", "S311", "UP040", "E501", "B904", "ASYNC109", "S104", "I001"]

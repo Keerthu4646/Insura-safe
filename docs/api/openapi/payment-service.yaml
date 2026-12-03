@@ -1,0 +1,918 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe Payment Service
+  version: 1.0.0
+  description: 'Payment intents, provider checkout, webhooks, schedules, refunds and payouts. No card data stored.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8006
+  description: Local service
+tags:
+- name: Payment Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: payment-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: payment-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/payments/intents:
+    post:
+      operationId: payment.intents.create
+      summary: Create payment intent
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntentRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/payments/payables:
+    get:
+      operationId: payment.payables.list
+      summary: Items I need to pay (first premium, instalments, endorsements)
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/payments/{payment_id}/mock/complete:
+    post:
+      operationId: payment.mock.complete
+      summary: 'LOCAL ONLY (PAYMENT_PROVIDER=mock): simulate hosted checkout + signed webhook'
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                  - SUCCESS
+                  - FAILURE
+              additionalProperties: false
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/payments:
+    get:
+      operationId: payment.admin.list
+      summary: List payments
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      description: 'Roles: FINANCE, ADMIN'
+      x-roles:
+      - FINANCE
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPage'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/payments:
+    get:
+      operationId: payment.payments.list
+      summary: List my payments
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      description: 'Roles: CUSTOMER'
+      x-roles:
+      - CUSTOMER
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/payments/{payment_id}:
+    get:
+      operationId: payment.payments.get
+      summary: Get payment
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, FINANCE'
+      x-roles:
+      - CUSTOMER
+      - FINANCE
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/payments/webhooks/{provider}:
+    post:
+      operationId: payment.webhooks.receive
+      summary: Provider webhook (HMAC-signed)
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      security:
+      - webhookSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAck'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/policies/{policy_id}/premium-schedule:
+    get:
+      operationId: payment.schedules.get
+      summary: Premium schedule
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: policy_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: CUSTOMER, FINANCE'
+      x-roles:
+      - CUSTOMER
+      - FINANCE
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/refunds:
+    post:
+      operationId: payment.refunds.create
+      summary: Issue refund
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: FINANCE'
+      x-roles:
+      - FINANCE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/payouts:
+    post:
+      operationId: payment.payouts.create
+      summary: Manual payout (normally event-driven)
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      description: 'Roles: FINANCE'
+      x-roles:
+      - FINANCE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payout'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/reconciliation:
+    get:
+      operationId: payment.reconciliation.get
+      summary: Daily reconciliation
+      tags:
+      - Payment Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      description: 'Roles: FINANCE'
+      x-roles:
+      - FINANCE
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    IntentRequest:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - NEW_POLICY
+          - INSTALMENT
+          - RENEWAL
+          - ENDORSEMENT
+        reference_id:
+          type: string
+        method:
+          type: string
+          enum:
+          - CARD
+          - UPI
+          - NETBANKING
+          - WALLET
+          - MANDATE
+        return_url:
+          type: string
+          format: uri
+      additionalProperties: false
+      required:
+      - purpose
+      - reference_id
+      - method
+    PaymentIntent:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^pay_[0-9A-HJKMNP-TV-Z]{26}$
+        purpose:
+          type: string
+        reference_id:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - CREATED
+          - PENDING
+          - SUCCEEDED
+          - FAILED
+          - HELD
+          - EXPIRED
+        provider:
+          type: string
+        checkout:
+          type: object
+          properties:
+            url:
+              type: string
+              format: uri
+            client_secret:
+              type: string
+            expires_at:
+              type: string
+              format: date-time
+          additionalProperties: false
+        receipt_document_id:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - purpose
+      - amount
+      - status
+    PaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentIntent'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+      required:
+      - items
+    Instalment:
+      type: object
+      properties:
+        seq:
+          type: integer
+        due_date:
+          type: string
+          format: date
+        amount:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - DUE
+          - PAID
+          - OVERDUE
+          - WAIVED
+          - CANCELLED
+        grace_until:
+          type: string
+          format: date
+      additionalProperties: false
+      required:
+      - seq
+      - due_date
+      - amount
+      - status
+    Schedule:
+      type: object
+      properties:
+        policy_id:
+          type: string
+        plan:
+          type: string
+        total:
+          $ref: '#/components/schemas/Money'
+        instalments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Instalment'
+      additionalProperties: false
+      required:
+      - policy_id
+      - instalments
+    WebhookAck:
+      type: object
+      properties:
+        received:
+          type: boolean
+      additionalProperties: false
+      required:
+      - received
+    RefundRequest:
+      type: object
+      properties:
+        transaction_id:
+          type: string
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        reason:
+          type: string
+          enum:
+          - FREE_LOOK
+          - CANCELLATION
+          - DUPLICATE
+          - ISSUANCE_FAILED
+          - GOODWILL
+        comment:
+          type: string
+      additionalProperties: false
+      required:
+      - transaction_id
+      - amount
+      - reason
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - COMPLETED
+          - FAILED
+        amount:
+          $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - status
+    PayoutRequest:
+      type: object
+      properties:
+        claim_id:
+          type: string
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        beneficiary_ref:
+          type: string
+      additionalProperties: false
+      required:
+      - claim_id
+      - amount
+    Payout:
+      type: object
+      properties:
+        id:
+          type: string
+        claim_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - COMPLETED
+          - FAILED
+        amount:
+          $ref: '#/components/schemas/Money'
+      additionalProperties: false
+      required:
+      - id
+      - status
+    Reconciliation:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        matched:
+          type: integer
+        unmatched:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        held:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      additionalProperties: false
+      required:
+      - date

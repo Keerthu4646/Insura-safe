@@ -1,0 +1,5 @@
+steps:
+  - task: UsePythonVersion@0
+    inputs: { versionSpec: "3.12" }
+  - task: NodeTool@0
+    inputs: { versionSpec: "22.x" }

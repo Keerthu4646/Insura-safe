@@ -1,0 +1,12 @@
+<!-- Partner (broker/agent) product: subscription key + per-subscription throttling. -->
+<policies>
+  <inbound>
+    <base />
+    <rate-limit-by-key calls="600" renewal-period="60" counter-key="@(context.Subscription.Id)" />
+    <quota-by-key calls="500000" renewal-period="2592000" counter-key="@(context.Subscription.Id)" />
+    <set-header name="X-Partner-Id" exists-action="override"><value>@(context.Subscription.Id)</value></set-header>
+  </inbound>
+  <backend><base /></backend>
+  <outbound><base /></outbound>
+  <on-error><base /></on-error>
+</policies>

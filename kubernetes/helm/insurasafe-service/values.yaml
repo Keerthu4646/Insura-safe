@@ -1,0 +1,40 @@
+# Defaults for one InsuraSafe service. Per-service overrides: ../values/<service>.yaml ; per-environment: ../values/<env>.yaml
+name: service
+port: 8000
+replicas: 2
+image:
+  repository: acrinsurasafe.azurecr.io/insurasafe/service
+  tag: latest
+  pullPolicy: IfNotPresent
+resources:
+  requests: { cpu: 100m, memory: 192Mi }
+  limits: { cpu: 500m, memory: 512Mi }
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  cpuUtilization: 70
+pdb:
+  enabled: true
+  minAvailable: 1
+# Non-secret configuration (ConfigMap-like, rendered as env)
+env: {}
+# Secrets synced from Azure Key Vault by the Secrets Store CSI driver (secretName: <name>-kv)
+keyVault:
+  enabled: true
+  name: kv-insurasafe-dev
+  tenantId: "00000000-0000-0000-0000-000000000000"
+  secrets: []            # - { env: DATABASE_URL, key: policy-database-url }
+workloadIdentity:
+  clientId: ""           # user-assigned managed identity client id (Terraform output)
+migrations:
+  enabled: false         # Alembic upgrade as a pre-install/pre-upgrade Job
+serviceMonitor:
+  enabled: true
+  interval: 30s
+networkPolicy:
+  enabled: true
+  allowFromGateway: true
+  allowFromNamespace: true
+podSecurity:
+  runAsUser: 10001

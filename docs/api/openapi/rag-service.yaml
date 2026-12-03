@@ -1,0 +1,681 @@
+openapi: 3.1.0
+info:
+  title: InsuraSafe RAG Service
+  version: 1.0.0
+  description: 'Ingestion (chunk/embed/index) and ACL-filtered hybrid retrieval with citations.
+
+
+    Errors follow RFC 9457 (application/problem+json). Conventions: docs/specs/04-api-spec.md.'
+  contact:
+    name: InsuraSafe Platform Team
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://api.insurasafe.example
+  description: Production via gateway (domain TBD)
+- url: http://localhost:8010
+  description: Local service
+tags:
+- name: RAG Service
+security:
+- bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: rag-service.health.live
+      summary: Liveness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /health/ready:
+    get:
+      operationId: rag-service.health.ready
+      summary: Readiness
+      security: []
+      tags:
+      - Health
+      responses:
+        '200':
+          description: Ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+  /v1/rag/search:
+    post:
+      operationId: rag.search
+      summary: ACL-filtered hybrid search
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ANY'
+      x-roles:
+      - ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/rag/ingest:
+    post:
+      operationId: rag.ingest
+      summary: Queue ingestion of a document version
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: SYSTEM, ADMIN'
+      x-roles:
+      - SYSTEM
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/rag/documents/{doc_id}/chunks:
+    get:
+      operationId: rag.chunks.list
+      summary: Inspect chunks
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: doc_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chunk'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/rag/documents/{doc_id}:
+    delete:
+      operationId: rag.documents.delete
+      summary: Remove from index
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: doc_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: 'Roles: SYSTEM, ADMIN'
+      x-roles:
+      - SYSTEM
+      - ADMIN
+      responses:
+        '204':
+          description: No content
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rag/reindex:
+    post:
+      operationId: rag.admin.reindex
+      summary: Re-index all or by filter
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                doc_types:
+                  type: array
+                  items:
+                    type: string
+              additionalProperties: false
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestJob'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rag/stats:
+    get:
+      operationId: rag.admin.stats
+      summary: Index statistics
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ADMIN'
+      x-roles:
+      - ADMIN
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RagStats'
+          headers:
+            ETag:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+  /v1/admin/rag/eval:
+    post:
+      operationId: rag.admin.eval
+      summary: Run evaluation dataset
+      tags:
+      - RAG Service
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      description: 'Roles: ADMIN, AI_OWNER'
+      x-roles:
+      - ADMIN
+      - AI_OWNER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvalRequest'
+      responses:
+        '202':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvalResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: HMAC-SHA256 of raw body
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    E400:
+      description: Malformed request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E401:
+      description: Unauthenticated
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E403:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E404:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E409:
+      description: State conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E412:
+      description: Precondition failed (ETag)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E413:
+      description: Payload too large
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E415:
+      description: Unsupported media type
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E422:
+      description: Validation or business rule failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E423:
+      description: Locked
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E429:
+      description: Rate limited
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E500:
+      description: Internal error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    E503:
+      description: Upstream unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        correlation_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+              code:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+      required:
+      - type
+      - title
+      - status
+      - code
+    Money:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: ^-?\d{1,12}(\.\d{1,2})?$
+          description: Decimal as string
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          - down
+        checks:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - status
+    Citation:
+      type: object
+      properties:
+        n:
+          type: integer
+        doc_id:
+          type: string
+        version:
+          type: integer
+        title:
+          type: string
+        section:
+          type: string
+        page:
+          type: integer
+        download_url:
+          type: string
+      additionalProperties: false
+      required:
+      - n
+      - doc_id
+      - version
+    SearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+          minLength: 2
+          maxLength: 1000
+        top_k:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 6
+        filters:
+          type: object
+          properties:
+            doc_types:
+              type: array
+              items:
+                type: string
+            product_codes:
+              type: array
+              items:
+                type: string
+            policy_ids:
+              type: array
+              items:
+                type: string
+          additionalProperties: false
+        mode:
+          type: string
+          enum:
+          - vector
+          - keyword
+          - hybrid
+      additionalProperties: false
+      required:
+      - query
+    Chunk:
+      type: object
+      properties:
+        chunk_id:
+          type: string
+        doc_id:
+          type: string
+        version:
+          type: integer
+        title:
+          type: string
+        section_path:
+          type: string
+        page_from:
+          type: integer
+        page_to:
+          type: integer
+        content:
+          type: string
+        score:
+          type: number
+      additionalProperties: false
+      required:
+      - chunk_id
+      - doc_id
+      - content
+      - score
+    SearchResponse:
+      type: object
+      properties:
+        chunks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Chunk'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Citation'
+      additionalProperties: false
+      required:
+      - chunks
+    IngestRequest:
+      type: object
+      properties:
+        doc_id:
+          type: string
+        version:
+          type: integer
+        force:
+          type: boolean
+      additionalProperties: false
+      required:
+      - doc_id
+      - version
+    IngestJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - QUEUED
+          - RUNNING
+          - INDEXED
+          - FAILED
+        stage:
+          type: string
+      additionalProperties: false
+      required:
+      - job_id
+      - status
+    RagStats:
+      type: object
+      properties:
+        sources:
+          type: integer
+        chunks:
+          type: integer
+        failed_jobs:
+          type: integer
+        by_doc_type:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - sources
+      - chunks
+    EvalRequest:
+      type: object
+      properties:
+        dataset:
+          type: string
+      additionalProperties: false
+      required:
+      - dataset
+    EvalResult:
+      type: object
+      properties:
+        run_id:
+          type: string
+        metrics:
+          type: object
+          properties:
+            recall_at_6:
+              type: number
+            mrr:
+              type: number
+            groundedness:
+              type: number
+            leakage:
+              type: integer
+          additionalProperties: false
+      additionalProperties: false
+      required:
+      - run_id
+      - metrics

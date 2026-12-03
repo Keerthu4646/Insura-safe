@@ -1,0 +1,2744 @@
+asyncapi: 3.0.0
+info:
+  title: InsuraSafe Domain Events
+  version: 1.0.0
+  description: CloudEvents 1.0 envelope over Azure Service Bus topics. See docs/specs/03-event-architecture.md.
+defaultContentType: application/cloudevents+json
+servers:
+  servicebus:
+    host: sb-insurasafe-{env}.servicebus.windows.net
+    protocol: amqps
+    variables:
+      env:
+        enum:
+        - dev
+        - test
+        - prod
+        default: dev
+channels:
+  admin:
+    address: admin
+    description: Service Bus topic `admin` (Kafka topic of same name)
+    messages:
+      AdminUserProvisionRequested:
+        $ref: '#/components/messages/AdminUserProvisionRequested'
+      AdminApprovalDecided:
+        $ref: '#/components/messages/AdminApprovalDecided'
+      AdminSettingChanged:
+        $ref: '#/components/messages/AdminSettingChanged'
+  ai:
+    address: ai
+    description: Service Bus topic `ai` (Kafka topic of same name)
+    messages:
+      AiConversationStarted:
+        $ref: '#/components/messages/AiConversationStarted'
+      AiMessageAnswered:
+        $ref: '#/components/messages/AiMessageAnswered'
+      AiGuardrailTriggered:
+        $ref: '#/components/messages/AiGuardrailTriggered'
+      AiHandoffRequested:
+        $ref: '#/components/messages/AiHandoffRequested'
+      AiTaskCompleted:
+        $ref: '#/components/messages/AiTaskCompleted'
+  analytics:
+    address: analytics
+    description: Service Bus topic `analytics` (Kafka topic of same name)
+    messages:
+      AnalyticsReportGenerated:
+        $ref: '#/components/messages/AnalyticsReportGenerated'
+  audit:
+    address: audit
+    description: Service Bus topic `audit` (Kafka topic of same name)
+    messages:
+      AuditIntegrityViolation:
+        $ref: '#/components/messages/AuditIntegrityViolation'
+  claims:
+    address: claims
+    description: Service Bus topic `claims` (Kafka topic of same name)
+    messages:
+      ClaimsClaimSubmitted:
+        $ref: '#/components/messages/ClaimsClaimSubmitted'
+      ClaimsClaimTriaged:
+        $ref: '#/components/messages/ClaimsClaimTriaged'
+      ClaimsClaimAssigned:
+        $ref: '#/components/messages/ClaimsClaimAssigned'
+      ClaimsClaimApproved:
+        $ref: '#/components/messages/ClaimsClaimApproved'
+      ClaimsClaimRejected:
+        $ref: '#/components/messages/ClaimsClaimRejected'
+      ClaimsClaimSettled:
+        $ref: '#/components/messages/ClaimsClaimSettled'
+      ClaimsClaimWithdrawn:
+        $ref: '#/components/messages/ClaimsClaimWithdrawn'
+  customer:
+    address: customer
+    description: Service Bus topic `customer` (Kafka topic of same name)
+    messages:
+      CustomerCustomerCreated:
+        $ref: '#/components/messages/CustomerCustomerCreated'
+      CustomerCustomerUpdated:
+        $ref: '#/components/messages/CustomerCustomerUpdated'
+      CustomerKycSubmitted:
+        $ref: '#/components/messages/CustomerKycSubmitted'
+      CustomerKycVerified:
+        $ref: '#/components/messages/CustomerKycVerified'
+      CustomerErasureRequested:
+        $ref: '#/components/messages/CustomerErasureRequested'
+  document:
+    address: document
+    description: Service Bus topic `document` (Kafka topic of same name)
+    messages:
+      DocumentDocumentStored:
+        $ref: '#/components/messages/DocumentDocumentStored'
+      DocumentDocumentGenerated:
+        $ref: '#/components/messages/DocumentDocumentGenerated'
+      DocumentDocumentDeleted:
+        $ref: '#/components/messages/DocumentDocumentDeleted'
+      DocumentDocumentDownloaded:
+        $ref: '#/components/messages/DocumentDocumentDownloaded'
+      DocumentDocumentLegalHoldChanged:
+        $ref: '#/components/messages/DocumentDocumentLegalHoldChanged'
+  identity:
+    address: identity
+    description: Service Bus topic `identity` (Kafka topic of same name)
+    messages:
+      IdentityUserRegistered:
+        $ref: '#/components/messages/IdentityUserRegistered'
+      IdentityUserEmailVerified:
+        $ref: '#/components/messages/IdentityUserEmailVerified'
+      IdentityUserLocked:
+        $ref: '#/components/messages/IdentityUserLocked'
+      IdentityUserRolesChanged:
+        $ref: '#/components/messages/IdentityUserRolesChanged'
+      IdentitySessionRevoked:
+        $ref: '#/components/messages/IdentitySessionRevoked'
+      IdentityPasswordResetRequested:
+        $ref: '#/components/messages/IdentityPasswordResetRequested'
+  notification:
+    address: notification
+    description: Service Bus topic `notification` (Kafka topic of same name)
+    messages:
+      NotificationDeliverySent:
+        $ref: '#/components/messages/NotificationDeliverySent'
+      NotificationDeliveryFailed:
+        $ref: '#/components/messages/NotificationDeliveryFailed'
+  payment:
+    address: payment
+    description: Service Bus topic `payment` (Kafka topic of same name)
+    messages:
+      PaymentPaymentSucceeded:
+        $ref: '#/components/messages/PaymentPaymentSucceeded'
+      PaymentPaymentFailed:
+        $ref: '#/components/messages/PaymentPaymentFailed'
+      PaymentRefundCompleted:
+        $ref: '#/components/messages/PaymentRefundCompleted'
+      PaymentPayoutCompleted:
+        $ref: '#/components/messages/PaymentPayoutCompleted'
+      PaymentInstalmentDue:
+        $ref: '#/components/messages/PaymentInstalmentDue'
+      PaymentInstalmentOverdue:
+        $ref: '#/components/messages/PaymentInstalmentOverdue'
+      PaymentInvoiceIssued:
+        $ref: '#/components/messages/PaymentInvoiceIssued'
+      PaymentScheduleCreated:
+        $ref: '#/components/messages/PaymentScheduleCreated'
+  policy:
+    address: policy
+    description: Service Bus topic `policy` (Kafka topic of same name)
+    messages:
+      PolicyProposalSubmitted:
+        $ref: '#/components/messages/PolicyProposalSubmitted'
+      PolicyProposalReferred:
+        $ref: '#/components/messages/PolicyProposalReferred'
+      PolicyProposalApproved:
+        $ref: '#/components/messages/PolicyProposalApproved'
+      PolicyProposalDeclined:
+        $ref: '#/components/messages/PolicyProposalDeclined'
+      PolicyPolicyIssued:
+        $ref: '#/components/messages/PolicyPolicyIssued'
+      PolicyPolicyEndorsed:
+        $ref: '#/components/messages/PolicyPolicyEndorsed'
+      PolicyPolicyCancelled:
+        $ref: '#/components/messages/PolicyPolicyCancelled'
+      PolicyPolicyLapsed:
+        $ref: '#/components/messages/PolicyPolicyLapsed'
+      PolicyPolicyRenewalDue:
+        $ref: '#/components/messages/PolicyPolicyRenewalDue'
+      PolicyPolicyRenewed:
+        $ref: '#/components/messages/PolicyPolicyRenewed'
+  premium:
+    address: premium
+    description: Service Bus topic `premium` (Kafka topic of same name)
+    messages:
+      PremiumRulesetDrafted:
+        $ref: '#/components/messages/PremiumRulesetDrafted'
+      PremiumRulesetPublished:
+        $ref: '#/components/messages/PremiumRulesetPublished'
+      PremiumRulesetRetired:
+        $ref: '#/components/messages/PremiumRulesetRetired'
+      PremiumPremiumCalculated:
+        $ref: '#/components/messages/PremiumPremiumCalculated'
+      PremiumRiskRulesetDrafted:
+        $ref: '#/components/messages/PremiumRiskRulesetDrafted'
+      PremiumRiskRulesetPublished:
+        $ref: '#/components/messages/PremiumRiskRulesetPublished'
+  quote:
+    address: quote
+    description: Service Bus topic `quote` (Kafka topic of same name)
+    messages:
+      QuoteQuoteCreated:
+        $ref: '#/components/messages/QuoteQuoteCreated'
+      QuoteQuoteRecalculated:
+        $ref: '#/components/messages/QuoteQuoteRecalculated'
+      QuoteQuoteAccepted:
+        $ref: '#/components/messages/QuoteQuoteAccepted'
+      QuoteQuoteExpired:
+        $ref: '#/components/messages/QuoteQuoteExpired'
+  rag:
+    address: rag
+    description: Service Bus topic `rag` (Kafka topic of same name)
+    messages:
+      RagDocumentIndexed:
+        $ref: '#/components/messages/RagDocumentIndexed'
+      RagDocumentIndexFailed:
+        $ref: '#/components/messages/RagDocumentIndexFailed'
+operations:
+  publishIdentityUserRegistered:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentityUserRegistered'
+  publishIdentityUserEmailVerified:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentityUserEmailVerified'
+  publishIdentityUserLocked:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentityUserLocked'
+  publishIdentityUserRolesChanged:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentityUserRolesChanged'
+  publishIdentitySessionRevoked:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentitySessionRevoked'
+  publishIdentityPasswordResetRequested:
+    action: send
+    channel:
+      $ref: '#/channels/identity'
+    messages:
+    - $ref: '#/channels/identity/messages/IdentityPasswordResetRequested'
+  publishCustomerCustomerCreated:
+    action: send
+    channel:
+      $ref: '#/channels/customer'
+    messages:
+    - $ref: '#/channels/customer/messages/CustomerCustomerCreated'
+  publishCustomerCustomerUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/customer'
+    messages:
+    - $ref: '#/channels/customer/messages/CustomerCustomerUpdated'
+  publishCustomerKycSubmitted:
+    action: send
+    channel:
+      $ref: '#/channels/customer'
+    messages:
+    - $ref: '#/channels/customer/messages/CustomerKycSubmitted'
+  publishCustomerKycVerified:
+    action: send
+    channel:
+      $ref: '#/channels/customer'
+    messages:
+    - $ref: '#/channels/customer/messages/CustomerKycVerified'
+  publishCustomerErasureRequested:
+    action: send
+    channel:
+      $ref: '#/channels/customer'
+    messages:
+    - $ref: '#/channels/customer/messages/CustomerErasureRequested'
+  publishQuoteQuoteCreated:
+    action: send
+    channel:
+      $ref: '#/channels/quote'
+    messages:
+    - $ref: '#/channels/quote/messages/QuoteQuoteCreated'
+  publishQuoteQuoteRecalculated:
+    action: send
+    channel:
+      $ref: '#/channels/quote'
+    messages:
+    - $ref: '#/channels/quote/messages/QuoteQuoteRecalculated'
+  publishQuoteQuoteAccepted:
+    action: send
+    channel:
+      $ref: '#/channels/quote'
+    messages:
+    - $ref: '#/channels/quote/messages/QuoteQuoteAccepted'
+  publishQuoteQuoteExpired:
+    action: send
+    channel:
+      $ref: '#/channels/quote'
+    messages:
+    - $ref: '#/channels/quote/messages/QuoteQuoteExpired'
+  publishPremiumRulesetDrafted:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumRulesetDrafted'
+  publishPremiumRulesetPublished:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumRulesetPublished'
+  publishPremiumRulesetRetired:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumRulesetRetired'
+  publishPremiumPremiumCalculated:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumPremiumCalculated'
+  publishPremiumRiskRulesetDrafted:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumRiskRulesetDrafted'
+  publishPremiumRiskRulesetPublished:
+    action: send
+    channel:
+      $ref: '#/channels/premium'
+    messages:
+    - $ref: '#/channels/premium/messages/PremiumRiskRulesetPublished'
+  publishPolicyProposalSubmitted:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyProposalSubmitted'
+  publishPolicyProposalReferred:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyProposalReferred'
+  publishPolicyProposalApproved:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyProposalApproved'
+  publishPolicyProposalDeclined:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyProposalDeclined'
+  publishPolicyPolicyIssued:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyIssued'
+  publishPolicyPolicyEndorsed:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyEndorsed'
+  publishPolicyPolicyCancelled:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyCancelled'
+  publishPolicyPolicyLapsed:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyLapsed'
+  publishPolicyPolicyRenewalDue:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyRenewalDue'
+  publishPolicyPolicyRenewed:
+    action: send
+    channel:
+      $ref: '#/channels/policy'
+    messages:
+    - $ref: '#/channels/policy/messages/PolicyPolicyRenewed'
+  publishPaymentPaymentSucceeded:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentPaymentSucceeded'
+  publishPaymentPaymentFailed:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentPaymentFailed'
+  publishPaymentRefundCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentRefundCompleted'
+  publishPaymentPayoutCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentPayoutCompleted'
+  publishPaymentInstalmentDue:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentInstalmentDue'
+  publishPaymentInstalmentOverdue:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentInstalmentOverdue'
+  publishPaymentInvoiceIssued:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentInvoiceIssued'
+  publishPaymentScheduleCreated:
+    action: send
+    channel:
+      $ref: '#/channels/payment'
+    messages:
+    - $ref: '#/channels/payment/messages/PaymentScheduleCreated'
+  publishClaimsClaimSubmitted:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimSubmitted'
+  publishClaimsClaimTriaged:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimTriaged'
+  publishClaimsClaimAssigned:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimAssigned'
+  publishClaimsClaimApproved:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimApproved'
+  publishClaimsClaimRejected:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimRejected'
+  publishClaimsClaimSettled:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimSettled'
+  publishClaimsClaimWithdrawn:
+    action: send
+    channel:
+      $ref: '#/channels/claims'
+    messages:
+    - $ref: '#/channels/claims/messages/ClaimsClaimWithdrawn'
+  publishDocumentDocumentStored:
+    action: send
+    channel:
+      $ref: '#/channels/document'
+    messages:
+    - $ref: '#/channels/document/messages/DocumentDocumentStored'
+  publishDocumentDocumentGenerated:
+    action: send
+    channel:
+      $ref: '#/channels/document'
+    messages:
+    - $ref: '#/channels/document/messages/DocumentDocumentGenerated'
+  publishDocumentDocumentDeleted:
+    action: send
+    channel:
+      $ref: '#/channels/document'
+    messages:
+    - $ref: '#/channels/document/messages/DocumentDocumentDeleted'
+  publishDocumentDocumentDownloaded:
+    action: send
+    channel:
+      $ref: '#/channels/document'
+    messages:
+    - $ref: '#/channels/document/messages/DocumentDocumentDownloaded'
+  publishDocumentDocumentLegalHoldChanged:
+    action: send
+    channel:
+      $ref: '#/channels/document'
+    messages:
+    - $ref: '#/channels/document/messages/DocumentDocumentLegalHoldChanged'
+  publishRagDocumentIndexed:
+    action: send
+    channel:
+      $ref: '#/channels/rag'
+    messages:
+    - $ref: '#/channels/rag/messages/RagDocumentIndexed'
+  publishRagDocumentIndexFailed:
+    action: send
+    channel:
+      $ref: '#/channels/rag'
+    messages:
+    - $ref: '#/channels/rag/messages/RagDocumentIndexFailed'
+  publishNotificationDeliverySent:
+    action: send
+    channel:
+      $ref: '#/channels/notification'
+    messages:
+    - $ref: '#/channels/notification/messages/NotificationDeliverySent'
+  publishNotificationDeliveryFailed:
+    action: send
+    channel:
+      $ref: '#/channels/notification'
+    messages:
+    - $ref: '#/channels/notification/messages/NotificationDeliveryFailed'
+  publishAdminUserProvisionRequested:
+    action: send
+    channel:
+      $ref: '#/channels/admin'
+    messages:
+    - $ref: '#/channels/admin/messages/AdminUserProvisionRequested'
+  publishAdminApprovalDecided:
+    action: send
+    channel:
+      $ref: '#/channels/admin'
+    messages:
+    - $ref: '#/channels/admin/messages/AdminApprovalDecided'
+  publishAdminSettingChanged:
+    action: send
+    channel:
+      $ref: '#/channels/admin'
+    messages:
+    - $ref: '#/channels/admin/messages/AdminSettingChanged'
+  publishAuditIntegrityViolation:
+    action: send
+    channel:
+      $ref: '#/channels/audit'
+    messages:
+    - $ref: '#/channels/audit/messages/AuditIntegrityViolation'
+  publishAnalyticsReportGenerated:
+    action: send
+    channel:
+      $ref: '#/channels/analytics'
+    messages:
+    - $ref: '#/channels/analytics/messages/AnalyticsReportGenerated'
+  publishAiConversationStarted:
+    action: send
+    channel:
+      $ref: '#/channels/ai'
+    messages:
+    - $ref: '#/channels/ai/messages/AiConversationStarted'
+  publishAiMessageAnswered:
+    action: send
+    channel:
+      $ref: '#/channels/ai'
+    messages:
+    - $ref: '#/channels/ai/messages/AiMessageAnswered'
+  publishAiGuardrailTriggered:
+    action: send
+    channel:
+      $ref: '#/channels/ai'
+    messages:
+    - $ref: '#/channels/ai/messages/AiGuardrailTriggered'
+  publishAiHandoffRequested:
+    action: send
+    channel:
+      $ref: '#/channels/ai'
+    messages:
+    - $ref: '#/channels/ai/messages/AiHandoffRequested'
+  publishAiTaskCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/ai'
+    messages:
+    - $ref: '#/channels/ai/messages/AiTaskCompleted'
+components:
+  schemas:
+    Envelope:
+      type: object
+      required:
+      - specversion
+      - id
+      - type
+      - source
+      - time
+      - tenantid
+      - correlationid
+      - actorid
+      - aggregateid
+      - data
+      properties:
+        specversion:
+          const: '1.0'
+        id:
+          type: string
+        type:
+          type: string
+        source:
+          type: string
+        subject:
+          type: string
+        time:
+          type: string
+          format: date-time
+        tenantid:
+          type: string
+        correlationid:
+          type: string
+        causationid:
+          type: string
+        actorid:
+          type: string
+        aggregateid:
+          type: string
+        aggregateversion:
+          type: integer
+        data:
+          type: object
+    CloudEventHeaders:
+      type: object
+      properties:
+        type:
+          type: string
+        SessionId:
+          type: string
+  messages:
+    IdentityUserRegistered:
+      name: IdentityUserRegistered
+      title: insurasafe.identity.user.registered.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.user.registered.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                email_hash:
+                  type: string
+                channel:
+                  type: string
+              required:
+              - user_id
+              - email_hash
+              - channel
+      x-producer: identity-service
+      x-consumers:
+      - customer-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    IdentityUserEmailVerified:
+      name: IdentityUserEmailVerified
+      title: insurasafe.identity.user.email_verified.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.user.email_verified.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+              required:
+              - user_id
+      x-producer: identity-service
+      x-consumers:
+      - customer-service
+      - audit-service
+      - analytics-service
+    IdentityUserLocked:
+      name: IdentityUserLocked
+      title: insurasafe.identity.user.locked.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.user.locked.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                reason:
+                  type: string
+              required:
+              - user_id
+              - reason
+      x-producer: identity-service
+      x-consumers:
+      - api-gateway
+      - notification-service
+      - audit-service
+      - analytics-service
+    IdentityUserRolesChanged:
+      name: IdentityUserRolesChanged
+      title: insurasafe.identity.user.roles_changed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.user.roles_changed.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                roles_added:
+                  type: array
+                  items:
+                    type: string
+                roles_removed:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - user_id
+              - roles_added
+              - roles_removed
+      x-producer: identity-service
+      x-consumers:
+      - api-gateway
+      - admin-service
+      - audit-service
+      - analytics-service
+    IdentitySessionRevoked:
+      name: IdentitySessionRevoked
+      title: insurasafe.identity.session.revoked.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.session.revoked.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                jti_list:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - user_id
+              - jti_list
+      x-producer: identity-service
+      x-consumers:
+      - api-gateway
+      - audit-service
+      - analytics-service
+    IdentityPasswordResetRequested:
+      name: IdentityPasswordResetRequested
+      title: insurasafe.identity.password.reset_requested.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.identity.password.reset_requested.v1
+            data:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                reset_token_ref:
+                  type: string
+                expires_at:
+                  type: string
+              required:
+              - user_id
+              - reset_token_ref
+              - expires_at
+      x-producer: identity-service
+      x-consumers:
+      - notification-service
+      - audit-service
+      - analytics-service
+    CustomerCustomerCreated:
+      name: CustomerCustomerCreated
+      title: insurasafe.customer.customer.created.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.customer.customer.created.v1
+            data:
+              type: object
+              properties:
+                customer_id:
+                  type: string
+                user_id:
+                  type: string
+              required:
+              - customer_id
+              - user_id
+      x-producer: customer-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    CustomerCustomerUpdated:
+      name: CustomerCustomerUpdated
+      title: insurasafe.customer.customer.updated.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.customer.customer.updated.v1
+            data:
+              type: object
+              properties:
+                customer_id:
+                  type: string
+                changed_fields:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - customer_id
+              - changed_fields
+      x-producer: customer-service
+      x-consumers:
+      - policy-service
+      - audit-service
+      - analytics-service
+    CustomerKycSubmitted:
+      name: CustomerKycSubmitted
+      title: insurasafe.customer.kyc.submitted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.customer.kyc.submitted.v1
+            data:
+              type: object
+              properties:
+                customer_id:
+                  type: string
+                kyc_id:
+                  type: string
+              required:
+              - customer_id
+              - kyc_id
+      x-producer: customer-service
+      x-consumers:
+      - admin-service
+      - audit-service
+      - analytics-service
+    CustomerKycVerified:
+      name: CustomerKycVerified
+      title: insurasafe.customer.kyc.verified.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.customer.kyc.verified.v1
+            data:
+              type: object
+              properties:
+                customer_id:
+                  type: string
+                level:
+                  type: string
+              required:
+              - customer_id
+              - level
+      x-producer: customer-service
+      x-consumers:
+      - policy-service
+      - audit-service
+      - analytics-service
+    CustomerErasureRequested:
+      name: CustomerErasureRequested
+      title: insurasafe.customer.erasure.requested.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.customer.erasure.requested.v1
+            data:
+              type: object
+              properties:
+                customer_id:
+                  type: string
+                due_by:
+                  type: string
+              required:
+              - customer_id
+              - due_by
+      x-producer: customer-service
+      x-consumers:
+      - identity-service
+      - policy-service
+      - claims-service
+      - document-service
+      - notification-service
+      - ai-assistant-service
+      - audit-service
+      - analytics-service
+    QuoteQuoteCreated:
+      name: QuoteQuoteCreated
+      title: insurasafe.quote.quote.created.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.quote.quote.created.v1
+            data:
+              type: object
+              properties:
+                quote_id:
+                  type: string
+                customer_id:
+                  type: string
+                product_code:
+                  type: string
+                total_premium:
+                  type: string
+                currency:
+                  type: string
+                valid_until:
+                  type: string
+              required:
+              - quote_id
+              - customer_id
+              - product_code
+              - total_premium
+              - currency
+              - valid_until
+      x-producer: quote-service
+      x-consumers:
+      - document-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    QuoteQuoteRecalculated:
+      name: QuoteQuoteRecalculated
+      title: insurasafe.quote.quote.recalculated.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.quote.quote.recalculated.v1
+            data:
+              type: object
+              properties:
+                quote_id:
+                  type: string
+                version:
+                  type: integer
+              required:
+              - quote_id
+              - version
+      x-producer: quote-service
+      x-consumers:
+      - document-service
+      - audit-service
+      - analytics-service
+    QuoteQuoteAccepted:
+      name: QuoteQuoteAccepted
+      title: insurasafe.quote.quote.accepted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.quote.quote.accepted.v1
+            data:
+              type: object
+              properties:
+                quote_id:
+                  type: string
+                quote_version:
+                  type: integer
+                customer_id:
+                  type: string
+              required:
+              - quote_id
+              - quote_version
+              - customer_id
+      x-producer: quote-service
+      x-consumers:
+      - policy-service
+      - audit-service
+      - analytics-service
+    QuoteQuoteExpired:
+      name: QuoteQuoteExpired
+      title: insurasafe.quote.quote.expired.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.quote.quote.expired.v1
+            data:
+              type: object
+              properties:
+                quote_id:
+                  type: string
+              required:
+              - quote_id
+      x-producer: quote-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    PremiumRulesetDrafted:
+      name: PremiumRulesetDrafted
+      title: insurasafe.premium.ruleset.drafted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.ruleset.drafted.v1
+            data:
+              type: object
+              properties:
+                ruleset_id:
+                  type: string
+                product_code:
+                  type: string
+              required:
+              - ruleset_id
+              - product_code
+      x-producer: premium-service
+      x-consumers:
+      - admin-service
+      - audit-service
+      - analytics-service
+    PremiumRulesetPublished:
+      name: PremiumRulesetPublished
+      title: insurasafe.premium.ruleset.published.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.ruleset.published.v1
+            data:
+              type: object
+              properties:
+                ruleset_id:
+                  type: string
+                product_code:
+                  type: string
+                effective_from:
+                  type: string
+              required:
+              - ruleset_id
+              - product_code
+              - effective_from
+      x-producer: premium-service
+      x-consumers:
+      - quote-service
+      - policy-service
+      - audit-service
+      - analytics-service
+    PremiumRulesetRetired:
+      name: PremiumRulesetRetired
+      title: insurasafe.premium.ruleset.retired.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.ruleset.retired.v1
+            data:
+              type: object
+              properties:
+                ruleset_id:
+                  type: string
+              required:
+              - ruleset_id
+      x-producer: premium-service
+      x-consumers:
+      - quote-service
+      - audit-service
+      - analytics-service
+    PremiumPremiumCalculated:
+      name: PremiumPremiumCalculated
+      title: insurasafe.premium.premium.calculated.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.premium.calculated.v1
+            data:
+              type: object
+              properties:
+                product_code:
+                  type: string
+                purpose:
+                  type: string
+                reference_id:
+                  type: string
+                ruleset_id:
+                  type: string
+                ruleset_version:
+                  type: string
+                total_premium:
+                  type: string
+                currency:
+                  type: string
+              required:
+              - product_code
+              - purpose
+              - reference_id
+              - ruleset_id
+              - ruleset_version
+              - total_premium
+              - currency
+      x-producer: premium-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - audit-service
+      - analytics-service
+    PremiumRiskRulesetDrafted:
+      name: PremiumRiskRulesetDrafted
+      title: insurasafe.premium.risk_ruleset.drafted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.risk_ruleset.drafted.v1
+            data:
+              type: object
+              properties:
+                ruleset_id:
+                  type: string
+                name:
+                  type: string
+                maker_id:
+                  type: string
+              required:
+              - ruleset_id
+              - name
+              - maker_id
+      x-producer: premium-service
+      x-consumers:
+      - admin-service
+      - audit-service
+      - analytics-service
+    PremiumRiskRulesetPublished:
+      name: PremiumRiskRulesetPublished
+      title: insurasafe.premium.risk_ruleset.published.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.premium.risk_ruleset.published.v1
+            data:
+              type: object
+              properties:
+                ruleset_id:
+                  type: string
+                effective_from:
+                  type: string
+              required:
+              - ruleset_id
+              - effective_from
+      x-producer: premium-service
+      x-consumers:
+      - admin-service
+      - audit-service
+      - audit-service
+      - analytics-service
+    PolicyProposalSubmitted:
+      name: PolicyProposalSubmitted
+      title: insurasafe.policy.proposal.submitted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.proposal.submitted.v1
+            data:
+              type: object
+              properties:
+                proposal_id:
+                  type: string
+                risk_score:
+                  type: integer
+              required:
+              - proposal_id
+              - risk_score
+      x-producer: policy-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    PolicyProposalReferred:
+      name: PolicyProposalReferred
+      title: insurasafe.policy.proposal.referred.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.proposal.referred.v1
+            data:
+              type: object
+              properties:
+                proposal_id:
+                  type: string
+                reasons:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - proposal_id
+              - reasons
+      x-producer: policy-service
+      x-consumers:
+      - admin-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    PolicyProposalApproved:
+      name: PolicyProposalApproved
+      title: insurasafe.policy.proposal.approved.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.proposal.approved.v1
+            data:
+              type: object
+              properties:
+                proposal_id:
+                  type: string
+                customer_id:
+                  type: string
+                premium_total:
+                  type: string
+                currency:
+                  type: string
+                plan:
+                  type: string
+              required:
+              - proposal_id
+              - customer_id
+              - premium_total
+              - currency
+              - plan
+      x-producer: policy-service
+      x-consumers:
+      - payment-service
+      - audit-service
+      - analytics-service
+    PolicyProposalDeclined:
+      name: PolicyProposalDeclined
+      title: insurasafe.policy.proposal.declined.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.proposal.declined.v1
+            data:
+              type: object
+              properties:
+                proposal_id:
+                  type: string
+                reason_code:
+                  type: string
+              required:
+              - proposal_id
+              - reason_code
+      x-producer: policy-service
+      x-consumers:
+      - notification-service
+      - payment-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyIssued:
+      name: PolicyPolicyIssued
+      title: insurasafe.policy.policy.issued.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.issued.v1
+            data:
+              type: object
+              properties:
+                policy_id:
+                  type: string
+                policy_no:
+                  type: string
+                customer_id:
+                  type: string
+                product_code:
+                  type: string
+                start_date:
+                  type: string
+                end_date:
+                  type: string
+                sum_insured:
+                  type: string
+              required:
+              - policy_id
+              - policy_no
+              - customer_id
+              - product_code
+              - start_date
+              - end_date
+              - sum_insured
+      x-producer: policy-service
+      x-consumers:
+      - document-service
+      - notification-service
+      - claims-service
+      - payment-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyEndorsed:
+      name: PolicyPolicyEndorsed
+      title: insurasafe.policy.policy.endorsed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.endorsed.v1
+            data:
+              type: object
+              properties:
+                policy_id:
+                  type: string
+                endorsement_id:
+                  type: string
+                premium_delta:
+                  type: string
+              required:
+              - policy_id
+              - endorsement_id
+              - premium_delta
+      x-producer: policy-service
+      x-consumers:
+      - document-service
+      - claims-service
+      - payment-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyCancelled:
+      name: PolicyPolicyCancelled
+      title: insurasafe.policy.policy.cancelled.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.cancelled.v1
+            data:
+              type: object
+              properties:
+                policy_id:
+                  type: string
+                reason:
+                  type: string
+                effective_date:
+                  type: string
+                refund_basis:
+                  type: string
+              required:
+              - policy_id
+              - reason
+              - effective_date
+              - refund_basis
+      x-producer: policy-service
+      x-consumers:
+      - payment-service
+      - claims-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyLapsed:
+      name: PolicyPolicyLapsed
+      title: insurasafe.policy.policy.lapsed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.lapsed.v1
+            data:
+              type: object
+              properties:
+                policy_id:
+                  type: string
+              required:
+              - policy_id
+      x-producer: policy-service
+      x-consumers:
+      - claims-service
+      - notification-service
+      - document-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyRenewalDue:
+      name: PolicyPolicyRenewalDue
+      title: insurasafe.policy.policy.renewal_due.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.renewal_due.v1
+            data:
+              type: object
+              properties:
+                policy_id:
+                  type: string
+                due_date:
+                  type: string
+                renewal_quote_id:
+                  type: string
+              required:
+              - policy_id
+              - due_date
+              - renewal_quote_id
+      x-producer: policy-service
+      x-consumers:
+      - notification-service
+      - document-service
+      - payment-service
+      - audit-service
+      - analytics-service
+    PolicyPolicyRenewed:
+      name: PolicyPolicyRenewed
+      title: insurasafe.policy.policy.renewed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.policy.policy.renewed.v1
+            data:
+              type: object
+              properties:
+                old_policy_id:
+                  type: string
+                new_policy_id:
+                  type: string
+              required:
+              - old_policy_id
+              - new_policy_id
+      x-producer: policy-service
+      x-consumers:
+      - claims-service
+      - analytics-service
+      - audit-service
+      - analytics-service
+    PaymentPaymentSucceeded:
+      name: PaymentPaymentSucceeded
+      title: insurasafe.payment.payment.succeeded.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.payment.succeeded.v1
+            data:
+              type: object
+              properties:
+                payment_id:
+                  type: string
+                purpose:
+                  type: string
+                reference_id:
+                  type: string
+                amount:
+                  type: string
+                currency:
+                  type: string
+              required:
+              - payment_id
+              - purpose
+              - reference_id
+              - amount
+              - currency
+      x-producer: payment-service
+      x-consumers:
+      - policy-service
+      - notification-service
+      - document-service
+      - audit-service
+      - analytics-service
+    PaymentPaymentFailed:
+      name: PaymentPaymentFailed
+      title: insurasafe.payment.payment.failed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.payment.failed.v1
+            data:
+              type: object
+              properties:
+                payment_id:
+                  type: string
+                reference_id:
+                  type: string
+                failure_code:
+                  type: string
+              required:
+              - payment_id
+              - reference_id
+              - failure_code
+      x-producer: payment-service
+      x-consumers:
+      - policy-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    PaymentRefundCompleted:
+      name: PaymentRefundCompleted
+      title: insurasafe.payment.refund.completed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.refund.completed.v1
+            data:
+              type: object
+              properties:
+                refund_id:
+                  type: string
+                policy_id:
+                  type: string
+                amount:
+                  type: string
+              required:
+              - refund_id
+              - policy_id
+              - amount
+      x-producer: payment-service
+      x-consumers:
+      - policy-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    PaymentPayoutCompleted:
+      name: PaymentPayoutCompleted
+      title: insurasafe.payment.payout.completed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.payout.completed.v1
+            data:
+              type: object
+              properties:
+                payout_id:
+                  type: string
+                claim_id:
+                  type: string
+                amount:
+                  type: string
+              required:
+              - payout_id
+              - claim_id
+              - amount
+      x-producer: payment-service
+      x-consumers:
+      - claims-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    PaymentInstalmentDue:
+      name: PaymentInstalmentDue
+      title: insurasafe.payment.instalment.due.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.instalment.due.v1
+            data:
+              type: object
+              properties:
+                schedule_id:
+                  type: string
+                instalment_no:
+                  type: integer
+                due_date:
+                  type: string
+              required:
+              - schedule_id
+              - instalment_no
+              - due_date
+      x-producer: payment-service
+      x-consumers:
+      - notification-service
+      - audit-service
+      - analytics-service
+    PaymentInstalmentOverdue:
+      name: PaymentInstalmentOverdue
+      title: insurasafe.payment.instalment.overdue.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.instalment.overdue.v1
+            data:
+              type: object
+              properties:
+                schedule_id:
+                  type: string
+                policy_id:
+                  type: string
+                days_overdue:
+                  type: integer
+              required:
+              - schedule_id
+              - policy_id
+              - days_overdue
+      x-producer: payment-service
+      x-consumers:
+      - policy-service
+      - audit-service
+      - analytics-service
+    PaymentInvoiceIssued:
+      name: PaymentInvoiceIssued
+      title: insurasafe.payment.invoice.issued.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.invoice.issued.v1
+            data:
+              type: object
+              properties:
+                invoice_id:
+                  type: string
+                invoice_no:
+                  type: string
+                customer_id:
+                  type: string
+                reference_id:
+                  type: string
+                description:
+                  type: string
+                amount:
+                  type: string
+                annual_total:
+                  type: string
+                currency:
+                  type: string
+                plan:
+                  type: string
+                due_date:
+                  type: string
+              required:
+              - invoice_id
+              - invoice_no
+              - customer_id
+              - reference_id
+              - description
+              - amount
+              - annual_total
+              - currency
+              - plan
+              - due_date
+      x-producer: payment-service
+      x-consumers:
+      - document-service
+      - audit-service
+      - analytics-service
+    PaymentScheduleCreated:
+      name: PaymentScheduleCreated
+      title: insurasafe.payment.schedule.created.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.payment.schedule.created.v1
+            data:
+              type: object
+              properties:
+                schedule_id:
+                  type: string
+                policy_id:
+                  type: string
+                policy_no:
+                  type: string
+                customer_id:
+                  type: string
+                plan:
+                  type: string
+                total:
+                  type: string
+                currency:
+                  type: string
+                instalments:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - schedule_id
+              - policy_id
+              - policy_no
+              - customer_id
+              - plan
+              - total
+              - currency
+              - instalments
+      x-producer: payment-service
+      x-consumers:
+      - document-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimSubmitted:
+      name: ClaimsClaimSubmitted
+      title: insurasafe.claims.claim.submitted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.submitted.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                claim_no:
+                  type: string
+                policy_id:
+                  type: string
+                claim_type:
+                  type: string
+                amount_claimed:
+                  type: string
+              required:
+              - claim_id
+              - claim_no
+              - policy_id
+              - claim_type
+              - amount_claimed
+      x-producer: claims-service
+      x-consumers:
+      - notification-service
+      - admin-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimTriaged:
+      name: ClaimsClaimTriaged
+      title: insurasafe.claims.claim.triaged.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.triaged.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                fraud_score:
+                  type: integer
+                route:
+                  type: string
+              required:
+              - claim_id
+              - fraud_score
+              - route
+      x-producer: claims-service
+      x-consumers:
+      - admin-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimAssigned:
+      name: ClaimsClaimAssigned
+      title: insurasafe.claims.claim.assigned.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.assigned.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                adjuster_id:
+                  type: string
+              required:
+              - claim_id
+              - adjuster_id
+      x-producer: claims-service
+      x-consumers:
+      - notification-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimApproved:
+      name: ClaimsClaimApproved
+      title: insurasafe.claims.claim.approved.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.approved.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                customer_id:
+                  type: string
+                amount_approved:
+                  type: string
+              required:
+              - claim_id
+              - customer_id
+              - amount_approved
+      x-producer: claims-service
+      x-consumers:
+      - payment-service
+      - document-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimRejected:
+      name: ClaimsClaimRejected
+      title: insurasafe.claims.claim.rejected.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.rejected.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                reason_codes:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - claim_id
+              - reason_codes
+      x-producer: claims-service
+      x-consumers:
+      - document-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimSettled:
+      name: ClaimsClaimSettled
+      title: insurasafe.claims.claim.settled.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.settled.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+                payout_id:
+                  type: string
+              required:
+              - claim_id
+              - payout_id
+      x-producer: claims-service
+      x-consumers:
+      - document-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    ClaimsClaimWithdrawn:
+      name: ClaimsClaimWithdrawn
+      title: insurasafe.claims.claim.withdrawn.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.claims.claim.withdrawn.v1
+            data:
+              type: object
+              properties:
+                claim_id:
+                  type: string
+              required:
+              - claim_id
+      x-producer: claims-service
+      x-consumers:
+      - notification-service
+      - audit-service
+      - analytics-service
+    DocumentDocumentStored:
+      name: DocumentDocumentStored
+      title: insurasafe.document.document.stored.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.document.document.stored.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                version:
+                  type: integer
+                container:
+                  type: string
+                blob_path:
+                  type: string
+                doc_type:
+                  type: string
+                owner_id:
+                  type: string
+                visibility:
+                  type: string
+              required:
+              - doc_id
+              - version
+              - container
+              - blob_path
+              - doc_type
+              - owner_id
+              - visibility
+      x-producer: document-service
+      x-consumers:
+      - rag-service
+      - claims-service
+      - customer-service
+      - audit-service
+      - analytics-service
+    DocumentDocumentGenerated:
+      name: DocumentDocumentGenerated
+      title: insurasafe.document.document.generated.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.document.document.generated.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                version:
+                  type: integer
+                doc_type:
+                  type: string
+                entity_ref:
+                  type: string
+                owner_id:
+                  type: string
+              required:
+              - doc_id
+              - version
+              - doc_type
+              - entity_ref
+              - owner_id
+      x-producer: document-service
+      x-consumers:
+      - rag-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    DocumentDocumentDeleted:
+      name: DocumentDocumentDeleted
+      title: insurasafe.document.document.deleted.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.document.document.deleted.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+              required:
+              - doc_id
+      x-producer: document-service
+      x-consumers:
+      - rag-service
+      - audit-service
+      - analytics-service
+    DocumentDocumentDownloaded:
+      name: DocumentDocumentDownloaded
+      title: insurasafe.document.document.downloaded.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.document.document.downloaded.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                version:
+                  type: integer
+                by:
+                  type: string
+              required:
+              - doc_id
+              - version
+              - by
+      x-producer: document-service
+      x-consumers:
+      - audit-service
+      - audit-service
+      - analytics-service
+    DocumentDocumentLegalHoldChanged:
+      name: DocumentDocumentLegalHoldChanged
+      title: insurasafe.document.document.legal_hold_changed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.document.document.legal_hold_changed.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                enabled:
+                  type: boolean
+                reason:
+                  type: string
+              required:
+              - doc_id
+              - enabled
+              - reason
+      x-producer: document-service
+      x-consumers:
+      - audit-service
+      - audit-service
+      - analytics-service
+    RagDocumentIndexed:
+      name: RagDocumentIndexed
+      title: insurasafe.rag.document.indexed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.rag.document.indexed.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                version:
+                  type: integer
+                chunk_count:
+                  type: integer
+              required:
+              - doc_id
+              - version
+              - chunk_count
+      x-producer: rag-service
+      x-consumers:
+      - document-service
+      - analytics-service
+      - audit-service
+      - analytics-service
+    RagDocumentIndexFailed:
+      name: RagDocumentIndexFailed
+      title: insurasafe.rag.document.index_failed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.rag.document.index_failed.v1
+            data:
+              type: object
+              properties:
+                doc_id:
+                  type: string
+                error:
+                  type: string
+              required:
+              - doc_id
+              - error
+      x-producer: rag-service
+      x-consumers:
+      - document-service
+      - admin-service
+      - audit-service
+      - analytics-service
+    NotificationDeliverySent:
+      name: NotificationDeliverySent
+      title: insurasafe.notification.delivery.sent.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.notification.delivery.sent.v1
+            data:
+              type: object
+              properties:
+                notification_id:
+                  type: string
+                channel:
+                  type: string
+              required:
+              - notification_id
+              - channel
+      x-producer: notification-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    NotificationDeliveryFailed:
+      name: NotificationDeliveryFailed
+      title: insurasafe.notification.delivery.failed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.notification.delivery.failed.v1
+            data:
+              type: object
+              properties:
+                notification_id:
+                  type: string
+                channel:
+                  type: string
+                error:
+                  type: string
+              required:
+              - notification_id
+              - channel
+              - error
+      x-producer: notification-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    AdminUserProvisionRequested:
+      name: AdminUserProvisionRequested
+      title: insurasafe.admin.user.provision_requested.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.admin.user.provision_requested.v1
+            data:
+              type: object
+              properties:
+                email:
+                  type: string
+                roles:
+                  type: array
+                  items:
+                    type: string
+              required:
+              - email
+              - roles
+      x-producer: admin-service
+      x-consumers:
+      - identity-service
+      - audit-service
+      - analytics-service
+    AdminApprovalDecided:
+      name: AdminApprovalDecided
+      title: insurasafe.admin.approval.decided.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.admin.approval.decided.v1
+            data:
+              type: object
+              properties:
+                task_id:
+                  type: string
+                type:
+                  type: string
+                subject_ref:
+                  type: string
+                decision:
+                  type: string
+              required:
+              - task_id
+              - type
+              - subject_ref
+              - decision
+      x-producer: admin-service
+      x-consumers:
+      - policy-service
+      - premium-service
+      - claims-service
+      - payment-service
+      - identity-service
+      - audit-service
+      - analytics-service
+    AdminSettingChanged:
+      name: AdminSettingChanged
+      title: insurasafe.admin.setting.changed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.admin.setting.changed.v1
+            data:
+              type: object
+              properties:
+                key:
+                  type: string
+                scope:
+                  type: string
+              required:
+              - key
+              - scope
+      x-producer: admin-service
+      x-consumers:
+      - '*'
+      - audit-service
+      - analytics-service
+    AuditIntegrityViolation:
+      name: AuditIntegrityViolation
+      title: insurasafe.audit.integrity.violation.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.audit.integrity.violation.v1
+            data:
+              type: object
+              properties:
+                segment:
+                  type: string
+                expected_hash:
+                  type: string
+              required:
+              - segment
+              - expected_hash
+      x-producer: audit-service
+      x-consumers:
+      - admin-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    AnalyticsReportGenerated:
+      name: AnalyticsReportGenerated
+      title: insurasafe.analytics.report.generated.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.analytics.report.generated.v1
+            data:
+              type: object
+              properties:
+                report_id:
+                  type: string
+                blob_path:
+                  type: string
+              required:
+              - report_id
+              - blob_path
+      x-producer: analytics-service
+      x-consumers:
+      - notification-service
+      - audit-service
+      - analytics-service
+    AiConversationStarted:
+      name: AiConversationStarted
+      title: insurasafe.ai.conversation.started.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.ai.conversation.started.v1
+            data:
+              type: object
+              properties:
+                conversation_id:
+                  type: string
+                user_id:
+                  type: string
+              required:
+              - conversation_id
+              - user_id
+      x-producer: ai-assistant-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    AiMessageAnswered:
+      name: AiMessageAnswered
+      title: insurasafe.ai.message.answered.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.ai.message.answered.v1
+            data:
+              type: object
+              properties:
+                conversation_id:
+                  type: string
+                tokens_in:
+                  type: integer
+                tokens_out:
+                  type: integer
+                latency_ms:
+                  type: integer
+                grounded:
+                  type: boolean
+              required:
+              - conversation_id
+              - tokens_in
+              - tokens_out
+              - latency_ms
+              - grounded
+      x-producer: ai-assistant-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - analytics-service
+    AiGuardrailTriggered:
+      name: AiGuardrailTriggered
+      title: insurasafe.ai.guardrail.triggered.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.ai.guardrail.triggered.v1
+            data:
+              type: object
+              properties:
+                conversation_id:
+                  type: string
+                guardrail:
+                  type: string
+                action:
+                  type: string
+              required:
+              - conversation_id
+              - guardrail
+              - action
+      x-producer: ai-assistant-service
+      x-consumers:
+      - analytics-service
+      - admin-service
+      - audit-service
+      - analytics-service
+    AiHandoffRequested:
+      name: AiHandoffRequested
+      title: insurasafe.ai.handoff.requested.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.ai.handoff.requested.v1
+            data:
+              type: object
+              properties:
+                conversation_id:
+                  type: string
+                reason:
+                  type: string
+              required:
+              - conversation_id
+              - reason
+      x-producer: ai-assistant-service
+      x-consumers:
+      - admin-service
+      - notification-service
+      - audit-service
+      - analytics-service
+    AiTaskCompleted:
+      name: AiTaskCompleted
+      title: insurasafe.ai.task.completed.v1
+      contentType: application/cloudevents+json
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            type:
+              const: insurasafe.ai.task.completed.v1
+            data:
+              type: object
+              properties:
+                task:
+                  type: string
+                reference_id:
+                  type: string
+                user_id:
+                  type: string
+                mode:
+                  type: string
+                grounded:
+                  type: boolean
+                tokens:
+                  type: integer
+                prompt_version:
+                  type: string
+              required:
+              - task
+              - reference_id
+              - user_id
+              - mode
+              - grounded
+              - tokens
+              - prompt_version
+      x-producer: ai-assistant-service
+      x-consumers:
+      - analytics-service
+      - audit-service
+      - audit-service
+      - analytics-service

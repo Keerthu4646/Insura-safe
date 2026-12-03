@@ -1,0 +1,20 @@
+# Environment overrides for dev (applied to every service release)
+replicas: 1
+hpa:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  cpuUtilization: 70
+pdb:
+  enabled: false
+  minAvailable: 1
+keyVault:
+  enabled: true
+  name: kv-insurasafe-dev
+  tenantId: ${AZURE_TENANT_ID}
+image:
+  tag: ${IMAGE_TAG}
+  pullPolicy: IfNotPresent
+serviceMonitor:
+  enabled: true
+  interval: 30s

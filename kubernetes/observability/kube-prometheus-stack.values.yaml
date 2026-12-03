@@ -1,0 +1,23 @@
+# helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack -n monitoring --create-namespace -f kube-prometheus-stack.values.yaml
+# Prometheus scrapes every InsuraSafe ServiceMonitor; Grafana loads dashboards from ConfigMaps labelled grafana_dashboard=1.
+# In Azure you can instead use Azure Monitor managed Prometheus + Azure Managed Grafana (see terraform/monitoring.tf).
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 200m, memory: 1Gi } }
+    storageSpec:
+      volumeClaimTemplate:
+        spec: { storageClassName: managed-csi, accessModes: ["ReadWriteOnce"], resources: { requests: { storage: 50Gi } } }
+grafana:
+  adminPassword: ""          # set via --set or an existing secret; never commit
+  sidecar:
+    dashboards: { enabled: true, label: grafana_dashboard, folderAnnotation: grafana_folder, provider: { foldersFromFilesStructure: true } }
+  grafana.ini:
+    auth.azuread: { enabled: false }   # enable with your Entra app registration for staff SSO
+alertmanager:
+  config:
+    route: { receiver: oncall, group_by: ["alertname", "service"] }
+    receivers:
+      - name: oncall           # wire to Teams / PagerDuty / e-mail

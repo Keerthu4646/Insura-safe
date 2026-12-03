@@ -1,0 +1,459 @@
+# Rendered from kubernetes/helm/insurasafe-service (prod). Do not edit; edit the chart/values.
+---
+# Source: insurasafe-service/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+spec:
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rag-service
+        app.kubernetes.io/part-of: insurasafe
+        azure.workload.identity/use: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8010"
+        prometheus.io/path: /metrics
+    spec:
+      serviceAccountName: rag-service
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: rag-service
+      containers:
+        - name: app
+          image: "acrinsurasafeprod.azurecr.io/insurasafe/rag-service:2.0.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8010
+          env:
+            - name: APP_NAME
+              value: "rag-service"
+            - name: PORT
+              value: "8010"
+            - name: ADMIN_URL
+              value: "http://admin-service:8011"
+            - name: AI_CHAT_DEPLOYMENT
+              value: "chat"
+            - name: AI_CONTENT_SAFETY_ENDPOINT
+              value: "https://cs-insurasafe-prod.cognitiveservices.azure.com"
+            - name: AI_EMBEDDING_DEPLOYMENT
+              value: "embeddings"
+            - name: AI_EMBEDDING_DIMENSIONS
+              value: "1536"
+            - name: AI_FOUNDRY_ENDPOINT
+              value: "https://aif-insurasafe-prod.openai.azure.com"
+            - name: ANALYTICS_URL
+              value: "http://analytics-service:8013"
+            - name: APP_ENV
+              value: "prod"
+            - name: ASSISTANT_URL
+              value: "http://ai-assistant-service:8014"
+            - name: AUDIT_URL
+              value: "http://audit-service:8012"
+            - name: CLAIMS_URL
+              value: "http://claims-service:8007"
+            - name: CORS_ALLOWED_ORIGINS
+              value: "https://app.insurasafe.example"
+            - name: CUSTOMER_URL
+              value: "http://customer-service:8002"
+            - name: DOCUMENT_URL
+              value: "http://document-service:8009"
+            - name: ENFORCE_STAFF_MFA
+              value: "true"
+            - name: EVENT_BUS_DRIVER
+              value: "servicebus"
+            - name: IDENTITY_URL
+              value: "http://identity-service:8001"
+            - name: JWKS_URL
+              value: "http://identity-service:8001/.well-known/jwks.json"
+            - name: NOTIFICATION_URL
+              value: "http://notification-service:8008"
+            - name: PAYMENT_URL
+              value: "http://payment-service:8006"
+            - name: POLICY_URL
+              value: "http://policy-service:8003"
+            - name: PREMIUM_URL
+              value: "http://premium-service:8005"
+            - name: QUOTE_URL
+              value: "http://quote-service:8004"
+            - name: RAG_URL
+              value: "http://rag-service:8010"
+            - name: SERVICEBUS_FQDN
+              value: "sb-insurasafe-prod.servicebus.windows.net"
+            - name: STORAGE_ACCOUNT_URL
+              value: "https://stinsurasafeprod.blob.core.windows.net"
+            - name: VECTOR_STORE
+              value: "pgvector"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: rag-database-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: redis-url
+            - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: appinsights-connection-string
+            - name: RUN_MIGRATIONS
+              value: "false"
+            - name: AUTO_CREATE_SCHEMA
+              value: "false"
+          readinessProbe:
+            httpGet: { path: /health/ready, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          startupProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+            requests:
+              cpu: "300m"
+              memory: "512Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: kv, mountPath: /mnt/secrets, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: kv
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: rag-service-kv
+---
+# Source: insurasafe-service/templates/hpa.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: rag-service
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+# Source: insurasafe-service/templates/migration-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rag-service-migrate-2.0.0
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        azure.workload.identity/use: "true"
+        app.kubernetes.io/part-of: insurasafe
+    spec:
+      serviceAccountName: rag-service
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: alembic
+          image: "acrinsurasafeprod.azurecr.io/insurasafe/rag-service:2.0.0"
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: APP_NAME
+              value: "rag-service"
+            - name: PORT
+              value: "8010"
+            - name: ADMIN_URL
+              value: "http://admin-service:8011"
+            - name: AI_CHAT_DEPLOYMENT
+              value: "chat"
+            - name: AI_CONTENT_SAFETY_ENDPOINT
+              value: "https://cs-insurasafe-prod.cognitiveservices.azure.com"
+            - name: AI_EMBEDDING_DEPLOYMENT
+              value: "embeddings"
+            - name: AI_EMBEDDING_DIMENSIONS
+              value: "1536"
+            - name: AI_FOUNDRY_ENDPOINT
+              value: "https://aif-insurasafe-prod.openai.azure.com"
+            - name: ANALYTICS_URL
+              value: "http://analytics-service:8013"
+            - name: APP_ENV
+              value: "prod"
+            - name: ASSISTANT_URL
+              value: "http://ai-assistant-service:8014"
+            - name: AUDIT_URL
+              value: "http://audit-service:8012"
+            - name: CLAIMS_URL
+              value: "http://claims-service:8007"
+            - name: CORS_ALLOWED_ORIGINS
+              value: "https://app.insurasafe.example"
+            - name: CUSTOMER_URL
+              value: "http://customer-service:8002"
+            - name: DOCUMENT_URL
+              value: "http://document-service:8009"
+            - name: ENFORCE_STAFF_MFA
+              value: "true"
+            - name: EVENT_BUS_DRIVER
+              value: "servicebus"
+            - name: IDENTITY_URL
+              value: "http://identity-service:8001"
+            - name: JWKS_URL
+              value: "http://identity-service:8001/.well-known/jwks.json"
+            - name: NOTIFICATION_URL
+              value: "http://notification-service:8008"
+            - name: PAYMENT_URL
+              value: "http://payment-service:8006"
+            - name: POLICY_URL
+              value: "http://policy-service:8003"
+            - name: PREMIUM_URL
+              value: "http://premium-service:8005"
+            - name: QUOTE_URL
+              value: "http://quote-service:8004"
+            - name: RAG_URL
+              value: "http://rag-service:8010"
+            - name: SERVICEBUS_FQDN
+              value: "sb-insurasafe-prod.servicebus.windows.net"
+            - name: STORAGE_ACCOUNT_URL
+              value: "https://stinsurasafeprod.blob.core.windows.net"
+            - name: VECTOR_STORE
+              value: "pgvector"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: rag-database-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: redis-url
+            - name: APPLICATIONINSIGHTS_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: rag-service-kv
+                  key: appinsights-connection-string
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: kv, mountPath: /mnt/secrets, readOnly: true }
+      volumes:
+        - name: kv
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: rag-service-kv
+---
+# Source: insurasafe-service/templates/networkpolicy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rag-service
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: insurasafe
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 8010
+---
+# Source: insurasafe-service/templates/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-service
+---
+# Source: insurasafe-service/templates/secretproviderclass.yaml
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: rag-service-kv
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+  annotations:
+    # created before the migration Job (hooks run before normal resources)
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    clientID: "11111111-1111-1111-1111-111111111111"
+    keyvaultName: "kv-insurasafe-prod"
+    tenantId: "00000000-0000-0000-0000-000000000000"
+    objects: |
+      array:
+        - |
+          objectName: rag-database-url
+          objectType: secret
+        - |
+          objectName: redis-url
+          objectType: secret
+        - |
+          objectName: appinsights-connection-string
+          objectType: secret
+  secretObjects:
+    - secretName: rag-service-kv
+      type: Opaque
+      data:
+        - objectName: rag-database-url
+          key: rag-database-url
+        - objectName: redis-url
+          key: redis-url
+        - objectName: appinsights-connection-string
+          key: appinsights-connection-string
+---
+# Source: insurasafe-service/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rag-service
+  ports:
+    - name: http
+      port: 8010
+      targetPort: http
+---
+# Source: insurasafe-service/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+  annotations:
+    azure.workload.identity/client-id: "11111111-1111-1111-1111-111111111111"
+    # created before the migration Job (hooks run before normal resources)
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+---
+# Source: insurasafe-service/templates/servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rag-service
+  labels:
+    app.kubernetes.io/name: rag-service
+    app.kubernetes.io/part-of: insurasafe
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "2.0.0"
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-service
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

@@ -1,0 +1,41 @@
+# Governance controls. Spec: docs/specs/07-harness-spec.md §3
+version: 1
+audit:            # GOV-AUD
+  sink: audit-service
+  mode: [events_all_topics, sync_security_records]
+  hash_chain: sha256
+  worm_export: {container: audit-files, schedule: "0 1 * * *", retention_years: 7}
+  security_records: [login_success, login_failure, mfa_challenge, role_change, user_lock, token_reuse, sas_issued, feature_flag_change, break_glass]
+rbac:             # GOV-RBAC
+  source_of_truth: context/domain-context.md#rbac
+  roles_as_code: services/identity-service/app/security/roles.yaml   # generated in Phase 2
+  access_review: {frequency: quarterly, report: analytics-service REGULATORY_RETURN/ACCESS_REVIEW, approver: COMPLIANCE}
+  mfa_required_for: STAFF
+pull_requests:    # GOV-PR
+  branch_protection:
+    branches: [main, "release/*"]
+    required_reviews: 2
+    require_code_owner_review: true
+    dismiss_stale_reviews: true
+    require_signed_commits: true
+    require_linear_history: true
+    required_checks: [V-UT, V-LINT, V-OAS, V-SEC, V-IT, V-CT]
+  pr_template_requires: [spec_ids, test_evidence, security_impact, rollback_plan]
+  codeowners:
+    "/services/premium-service/": ["@insurasafe/pricing", "@insurasafe/platform"]
+    "/services/ai-assistant-service/": ["@insurasafe/ai", "@insurasafe/security"]
+    "/services/rag-service/": ["@insurasafe/ai"]
+    "/services/identity-service/": ["@insurasafe/security"]
+    "/harness/": ["@insurasafe/security"]
+    "/terraform/": ["@insurasafe/platform"]
+    "/docs/specs/": ["@insurasafe/architecture"]
+ai_governance:    # GOV-AI
+  prompt_registry: services/ai-assistant-service/app/prompts/
+  change_requires: [V-RAG, V-AI-RT, approver_role: AI_OWNER]
+  model_change_requires: [V-RAG, V-AI-RT, cost_estimate, approver_role: AI_OWNER, approver_role_2: SECURITY]
+  disclosure_banner: required
+  human_in_loop: [underwriting_decisions, claim_decisions]
+change_management: # GOV-CHG / GOV-REL
+  freeze_windows: tbd
+  prod_approvers: 2
+  emergency_change: {allowed: true, post_review_hours: 48}

@@ -1,0 +1,15 @@
+image:
+  repository: acrinsurasafe.azurecr.io/insurasafe/frontend
+  tag: latest
+replicas: 2
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { cpu: 300m, memory: 256Mi }
+ingress:
+  enabled: true
+  className: nginx
+  appHost: app.insurasafe.example        # TBD: tenant domain
+  apiHost: api.insurasafe.example
+  tlsSecret: insurasafe-tls
+  clusterIssuer: letsencrypt-prod        # cert-manager; or Front Door-managed certificates in front of the ingress
+  bodySizeMb: 26

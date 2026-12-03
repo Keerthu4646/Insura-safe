@@ -1,0 +1,27 @@
+parameters:
+  - name: service
+    type: string
+  - name: push
+    type: boolean
+    default: false
+  - name: serviceConnection
+    type: string
+    default: ""
+steps:
+  - ${{ if eq(parameters.push, true) }}:
+      - task: AzureCLI@2
+        displayName: ACR login
+        inputs:
+          azureSubscription: ${{ parameters.serviceConnection }}
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: az acr login -n $(ACR_NAME)
+  - script: |
+      set -euo pipefail
+      if [ "${{ parameters.service }}" = "frontend" ]; then ctx=frontend; file=frontend/Dockerfile; else ctx=.; file=services/${{ parameters.service }}/Dockerfile; fi
+      repo="${ACR_NAME:-local}.azurecr.io/insurasafe/${{ parameters.service }}"
+      docker build -f "$file" -t "$repo:$(TAG)" "$ctx"
+      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.0 image --exit-code 1 \
+        --severity HIGH,CRITICAL --ignore-unfixed "$repo:$(TAG)"
+      if [ "${{ parameters.push }}" = "True" ]; then docker push "$repo:$(TAG)"; fi
+    displayName: Build, scan${{ if eq(parameters.push, true) }}, push${{ endif }} ${{ parameters.service }}

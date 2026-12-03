@@ -1,0 +1,176 @@
+# CI — every push / PR: Build → Test → Code Quality → Security Scan (fast) → Docker build (no push)
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  specs:
+    name: Specs & harness gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml jsonschema openapi-spec-validator
+      - name: Validate specs (OpenAPI, AsyncAPI, traceability)
+        run: python tools/validate_specs.py
+      - name: Merge public OpenAPI (APIM import must stay valid)
+        run: python tools/merge_openapi.py && python -c "from openapi_spec_validator import validate; import yaml; validate(yaml.safe_load(open('docs/api/openapi/public-api.yaml')))"
+
+  python:
+    name: Python — lint, type, unit tests (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [identity-service, customer-service, quote-service, premium-service, policy-service, claims-service,
+                  payment-service, document-service, notification-service, rag-service, ai-assistant-service,
+                  analytics-service, audit-service, admin-service, api-gateway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Install
+        run: |
+          pip install ruff pytest pytest-asyncio pytest-cov "./libs/insurasafe-common"
+          pip install -r services/${{ matrix.service }}/requirements.txt
+      - name: Ruff (code quality)
+        run: ruff check services/${{ matrix.service }} libs/insurasafe-common
+      - name: Unit tests + coverage
+        working-directory: services/${{ matrix.service }}
+        run: |
+          if [ -d tests ]; then python -m pytest -q --cov=app --cov-report=xml:coverage.xml --junitxml=junit.xml; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.service }}
+          path: services/${{ matrix.service }}/*.xml
+          if-no-files-found: ignore
+
+  common-lib:
+    name: Shared library tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pytest pytest-asyncio "./libs/insurasafe-common[otel]"
+      - run: cd libs/insurasafe-common && python -m pytest -q
+
+  migrations:
+    name: Alembic — migrations apply & no model drift
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: insurasafe, POSTGRES_PASSWORD: insurasafe, POSTGRES_DB: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U insurasafe" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "./libs/insurasafe-common" && for r in services/*/requirements.txt; do pip install -r "$r"; done
+      - run: PGPASSWORD=insurasafe psql -h localhost -U insurasafe -d postgres -f database/sql/00_create_databases.sql
+      - name: upgrade head + alembic check per service
+        run: |
+          for d in services/*/; do
+            [ -f "$d/alembic.ini" ] || continue
+            s=$(basename "$d"); db=$(grep -oE '[a-z]+_db' "$d/app/config.py" | head -1)
+            echo "== $s ($db)"
+            ( cd "$d" && DATABASE_URL="postgresql+asyncpg://insurasafe:insurasafe@localhost:5432/$db" alembic upgrade head \
+              && DATABASE_URL="postgresql+asyncpg://insurasafe:insurasafe@localhost:5432/$db" alembic check )
+          done
+
+  frontend:
+    name: Frontend — typecheck, Jest, build
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    env: { CYPRESS_INSTALL_BINARY: "0" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci --coverage
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: frontend-dist, path: frontend/dist }
+
+  security-fast:
+    name: Security — secrets, deps, SAST, IaC
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install bandit pip-audit checkov
+      - name: Bandit (SAST)
+        run: bandit -q -r services libs -x '*/tests/*,*/migrations/*' -ll
+      - name: pip-audit (SCA)
+        run: for r in services/*/requirements.txt; do pip-audit -r "$r" --progress-spinner off || exit 1; done
+      - name: npm audit
+        run: cd frontend && npm audit --omit=dev --audit-level=high
+      - name: Checkov (Terraform, Kubernetes, Dockerfiles)
+        run: |
+          checkov -d terraform --config-file terraform/.checkov.yaml
+          checkov -d kubernetes/manifests --framework kubernetes --compact --quiet --soft-fail-on LOW
+          checkov -d . --framework dockerfile --compact --quiet
+
+  e2e-compose:
+    name: E2E — docker compose + smoke (69 checks) + Cypress
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack
+        run: |
+          cp infrastructure/.env.example infrastructure/.env
+          docker compose -f infrastructure/docker-compose.yml up -d --build --wait --wait-timeout 600
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install httpx
+      - run: python tests/e2e/smoke_test.py --base http://localhost:8000
+      - uses: cypress-io/github-action@v6
+        with:
+          working-directory: frontend
+          config: baseUrl=http://localhost:3000
+          wait-on: http://localhost:3000
+      - if: failure()
+        run: docker compose -f infrastructure/docker-compose.yml logs --no-color > compose.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: e2e-logs, path: "compose.log\nfrontend/cypress/screenshots\nfrontend/cypress/videos" }
+
+  docker-build:
+    name: Docker build (no push) — ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    needs: [python]
+    strategy:
+      matrix:
+        image: [identity-service, customer-service, quote-service, premium-service, policy-service, claims-service,
+                payment-service, document-service, notification-service, rag-service, ai-assistant-service,
+                analytics-service, audit-service, admin-service, api-gateway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.image }}/Dockerfile
+          push: false
+          tags: insurasafe/${{ matrix.image }}:ci
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}

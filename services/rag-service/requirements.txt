@@ -1,0 +1,3 @@
+# service-specific dependencies (shared ones come from libs/insurasafe-common)
+pypdf>=4.3
+pgvector>=0.3

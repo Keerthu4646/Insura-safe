@@ -1,0 +1,23 @@
+# Release gates per promotion. Spec: docs/specs/07-harness-spec.md §4
+version: 1
+promotions:
+  dev_to_test:
+    gates: [RG-BUILD-01, RG-SEC-01, RG-IT-01, RG-AI-01]
+    approval: automatic
+  test_to_prod:
+    gates: [RG-BUILD-01, RG-SEC-01, RG-IT-01, RG-AI-01, RG-DAST-01, RG-PERF-01, RG-MIG-01, RG-APPROVAL-01, RG-CANARY-01]
+    approval: manual
+gates:
+  RG-BUILD-01:   {checks: [V-UT, V-LINT, V-OAS]}
+  RG-SEC-01:     {checks: [V-SEC], max_severity: MEDIUM}
+  RG-IT-01:      {checks: [V-IT, V-CT]}
+  RG-AI-01:      {checks: [V-RAG, V-AI-RT], when_changed: ["services/rag-service/**", "services/ai-assistant-service/**", "harness/guardians.yaml"]}
+  RG-DAST-01:    {checks: [ZAP_BASELINE], max_severity: MEDIUM}
+  RG-PERF-01:    {checks: [V-PERF]}
+  RG-MIG-01:     {checks: [alembic_dry_run_on_snapshot, expand_contract_lint]}
+  RG-APPROVAL-01: {approvers: 2, roles: [release_manager, service_owner], respect_freeze: true}
+  RG-CANARY-01:
+    strategy: canary
+    steps: [{weight: 10, pause: 15m}, {weight: 50, pause: 15m}, {weight: 100}]
+    abort_if: {error_rate: "> 1%", p95_latency_ms: "> 300", ai_guardrail_rate: "> 5%"}
+    rollback: automatic

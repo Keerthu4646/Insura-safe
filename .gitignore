@@ -1,0 +1,39 @@
+# secrets & local env — never commit
+infrastructure/.env
+*.env.local
+.env
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+.terraform.lock.hcl.bak
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage.xml
+junit.xml
+.coverage
+
+# node / frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+frontend/coverage/
+frontend/cypress/screenshots/
+frontend/cypress/videos/
+
+# misc
+*.rdb
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

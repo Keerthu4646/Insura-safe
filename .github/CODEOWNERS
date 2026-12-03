@@ -1,0 +1,7 @@
+# Two approvals incl. a code owner are required on main (harness/governance.yaml)
+*                         @insurasafe/platform-leads
+/services/premium-service/ @insurasafe/pricing @insurasafe/platform-leads
+/services/claims-service/  @insurasafe/claims @insurasafe/platform-leads
+/services/ai-assistant-service/ /services/rag-service/ @insurasafe/ai-team
+/terraform/ /infrastructure/ /kubernetes/ /.github/ /pipelines/ @insurasafe/platform-ops
+/context/ /docs/specs/    @insurasafe/product-owners

@@ -1,0 +1,25 @@
+parameters:
+  - name: env
+    type: string
+  - name: serviceConnection
+    type: string
+steps:
+  - task: HelmInstaller@1
+    inputs: { helmVersionToInstall: 3.16.2 }
+  - task: KubectlInstaller@0
+  - task: TerraformInstaller@1
+    inputs: { terraformVersion: 1.9.8 }
+  - task: AzureCLI@2
+    displayName: Deploy ${{ parameters.env }} (Helm, APIM import, observability)
+    inputs:
+      azureSubscription: ${{ parameters.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true
+      inlineScript: |
+        set -euo pipefail
+        export ARM_USE_OIDC=true ARM_CLIENT_ID="$servicePrincipalId" ARM_TENANT_ID="$tenantId" ARM_OIDC_TOKEN="$idToken"
+        export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+        az aks install-cli --only-show-errors >/dev/null 2>&1 || true
+        terraform -chdir=terraform init -input=false -backend-config=envs/backend.${{ parameters.env }}.hcl
+        infrastructure/scripts/deploy.sh ${{ parameters.env }} "$(TAG)" apps
