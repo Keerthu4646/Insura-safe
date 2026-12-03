@@ -1,5 +1,5 @@
 # ---- build
-FROM node:20-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 ENV CYPRESS_INSTALL_BINARY=0
 # Optional Microsoft Entra ID (MSAL) sign-in — baked into the bundle at build time
